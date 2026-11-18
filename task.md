@@ -4,7 +4,7 @@ Per module, tasks are grouped Database → Backend → Frontend → Roles. Tasks
 
 ## Module 0 — Foundation
 **Database**
-- [x] Docker Compose with PostgreSQL 16, backend and frontend services
+- [x] PostgreSQL setup via local install (`.env` + Prisma migrations), no Docker
 - [x] Prisma schema: `User` (role enum, employee ID, email, password hash), `AuditLog`
 - [x] Initial migration and demo-user seed (6 users)
 
@@ -26,6 +26,12 @@ Per module, tasks are grouped Database → Backend → Frontend → Roles. Tasks
 - [x] Role-specific portal shell (navigation per role) with change password
 - [ ] Per-role module screens (added by later modules)
 
+## Change request — Remove Docker (owner request, 2026-11-18)
+- [x] Delete docker-compose.yml, backend/frontend Dockerfiles and .dockerignore files
+- [x] Replace root `.env.example` with `backend/.env.example` and `frontend/.env.local.example`
+- [x] Remove Docker from plan.md, task.md, tracker.md wording and AGENTS.md (rule: no Docker)
+- [x] Write README: create database, set up .env, run backend, run frontend, seed demo users
+
 ## Later modules (build order, tasks TBD until each starts)
 - [ ] 1. Org Structure (Departments, Designations, Shifts)
 - [ ] 2. Employees
@@ -37,7 +43,7 @@ Per module, tasks are grouped Database → Backend → Frontend → Roles. Tasks
 - [ ] 8. Dashboard
 - [ ] 9. Reports & Activity Log
 - [ ] 10. Search, Director oversight, polish
-- [ ] 11. Docker Compose deployment, testing, README
+- [ ] 11. Testing and final README review
 
 ## Future work (not in current build)
 - [ ] PDF/spreadsheet file export

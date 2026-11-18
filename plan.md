@@ -38,7 +38,7 @@ Smart HRM is a web-based Human Resource Management System for a hospital. It bri
 - Backend: NestJS, Prisma ORM, class-validator, JWT
 - Database: PostgreSQL
 - Device: ZKTeco terminal (e.g. uFace 800 Plus) over TCP via node-zklib; single `ZktecoClient` interface, mock + real implementations, switched by one environment variable
-- Infra: Docker Compose (PostgreSQL, backend, frontend); on-premise, no external cloud dependency
+- Infra: runs directly with Node.js and PostgreSQL installed on the machine; on-premise, no external cloud dependency. **No Docker** (owner decision, 2026-11-18; the proposal mentions Docker Compose, this overrides it).
 - Tools: Git/GitHub, Postman, Figma
 
 ## 5. Architecture
@@ -62,7 +62,7 @@ Advanced: cross-module search, Director oversight, Team On Leave look-ahead.
 - Reliability: device reconnect; queued device commands; a device/sync failure must not stop the rest of the system.
 - Usability: purpose-built view per role.
 - Maintainability: device driver isolated behind one interface.
-- Deployability: on-premise, Docker Compose.
+- Deployability: on-premise, plain Node.js + PostgreSQL (no Docker).
 - Performance: dashboards and attendance lists load in about 3 s for a hospital-sized dataset (lazy-loaded screens, light list queries, batched dashboard queries, DB indexes, compression).
 - Availability: during hospital working hours.
 

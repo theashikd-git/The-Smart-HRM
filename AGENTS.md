@@ -6,9 +6,10 @@ Guidance for AI agents and contributors working in this repository.
 Smart HRM: hospital HR system (employees, shifts, duty roster, biometric attendance, leave). Source of truth for requirements: the Smart HRM Project Proposal (see `plan.md`). Use only facts from it; mark anything unknown as TBD.
 
 ## Stack
-Next.js 14 + TypeScript + Tailwind + React Query + Zustand + Recharts (frontend); NestJS + Prisma + class-validator + JWT (backend); PostgreSQL; Docker Compose; ZKTeco via node-zklib behind a `ZktecoClient` interface.
+Next.js 14 + TypeScript + Tailwind + React Query + Zustand + Recharts (frontend); NestJS + Prisma + class-validator + JWT (backend); PostgreSQL; ZKTeco via node-zklib behind a `ZktecoClient` interface.
 
 ## Rules
+- **No Docker.** Do not add docker-compose.yml, Dockerfiles or .dockerignore files, and do not mention Docker in code or docs. The project runs with only Node.js and PostgreSQL installed locally.
 - Enforce role-based access in the backend, never only in the UI.
 - Roles: Employee, Supervisor, Manager, HR/Admin, Director (read-only, hospital-wide).
 - A Supervisor must not view or act on a Manager's data. Leave on behalf only within the actor's own department.
