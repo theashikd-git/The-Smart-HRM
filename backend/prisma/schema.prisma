@@ -1,0 +1,47 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  EMPLOYEE
+  SUPERVISOR
+  MANAGER
+  HR
+  ADMIN
+  DIRECTOR
+}
+
+// Foundation user account. Employee profile fields (department, designation,
+// shift, leave category) are added by the Employees module.
+model User {
+  id           Int        @id @default(autoincrement())
+  employeeId   String?    @unique // used by everyone except HR/Admin to log in
+  email        String?    @unique // used by HR/Admin to log in
+  name         String
+  passwordHash String
+  role         Role
+  isActive     Boolean    @default(true)
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+  auditLogs    AuditLog[]
+}
+
+model AuditLog {
+  id        Int      @id @default(autoincrement())
+  userId    Int?
+  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  action    String
+  entity    String?
+  details   Json?
+  ip        String?
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([userId])
+  @@index([action])
+}
