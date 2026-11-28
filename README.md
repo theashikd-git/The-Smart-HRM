@@ -78,6 +78,14 @@ All demo accounts use the password `Password@123`. Change or remove them before 
 
 HR and Admin log in with email and password. Everyone else logs in with Employee ID and password.
 
+## Employees, Organization and Shifts
+Sign in as HR or Admin. Set up in this order:
+1. **Organization**: add designations (e.g. Staff Nurse), then departments, and tick the designations each department uses. Only an Administrator can edit the Company tab.
+2. **Shifts**: add fixed shifts (start and end time, overnight is fine) or flexible shifts (hours per day), with grace minutes and weekly off days.
+3. **Employees**: Add employee. The Employee ID is filled with the next free number (005, 006, ...). The form has four tabs: Private Information, Device Access Settings, Attendance Settings and Payroll Settings. After saving you get a **temporary password** once; the employee signs in on the Employee Login tab and must set their own password first. New employees are sent to every active device automatically. Resign turns their login off and removes them from the devices; Reinstate brings them back.
+
+Managers and Supervisors see their own department under **My Team** (a Supervisor never sees a Manager). The Director sees everyone, read-only. Every Employee ID login has **My Profile**.
+
 ## Biometric device (fingerprint)
 Sign in as HR or Admin and open **Devices** in the menu. Add a device with its IP address and port (ZKTeco default 4370), then use **Test connection**, **Send all employees** and **Sync from device**. Director can view devices read-only; only Admin can remove a device.
 
@@ -91,7 +99,7 @@ From `backend`: stop `npm run start:dev`, then run `npm install`, `npx prisma mi
 From `frontend`: stop `npm run dev`, run `npm install`, then `npm run dev`. If the screen looks stale, delete the `frontend/.next` folder once and start again.
 
 ## Tests
-With the database seeded, from `backend`: `npm run test:e2e`. It runs the login checks (every role, wrong passwords, role separation, change password, audit log) and the device checks (add/edit/remove, roles, test connection, push employees, sync punches without duplicates, offline device, audit log) in mock mode. It restores the demo password and removes its test devices and punches afterwards.
+With the database seeded, from `backend`: `npm run test:e2e`. It runs the login checks (every role, wrong passwords, role separation, change password, audit log) and the device checks (add/edit/remove, roles, test connection, push employees, sync punches without duplicates, offline device, audit log), plus organization, shift and employee checks (roles, temporary password, resign). Devices run in mock mode. It restores the demo password and removes its own test data afterwards.
 
 ## Project documents
 `plan.md` (scope and plan), `task.md` (tasks per module), `tracker.md` (progress log), `AGENTS.md` (rules for contributors and AI agents), `AI_WORKFLOW.md`.

@@ -41,7 +41,7 @@ export function packUser72(u: DeviceUserRecord): Buffer {
   buf.write(u.name.slice(0, 23), 11, 'ascii');
   buf.writeUInt32LE(u.cardNo ?? 0, 35);
   buf.write('1', 40, 'ascii'); // group
-  buf.write(u.userId.slice(0, 8), 48, 'ascii');
+  buf.write(u.userId.slice(0, 9), 48, 'ascii');
   return buf;
 }
 

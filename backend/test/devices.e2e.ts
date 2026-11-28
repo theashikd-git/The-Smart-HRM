@@ -33,9 +33,9 @@ async function main() {
 
   const admin = await login('admin', 'admin@hrm.local');
   const hr = await login('admin', 'hr@hrm.local');
-  const director = await login('employee', 'EMP001');
-  const manager = await login('employee', 'EMP002');
-  const employee = await login('employee', 'EMP004');
+  const director = await login('employee', '001');
+  const manager = await login('employee', '002');
+  const employee = await login('employee', '004');
 
   // unique test addresses so the check can run again on the same database
   const octet = 10 + Math.floor(Math.random() * 200);
@@ -63,7 +63,7 @@ async function main() {
   const pushAll = await call('POST', `/devices/${id}/users/push-all`, hr);
   check('bulk sync sends employees with an Employee ID', pushAll.json.success && pushAll.json.records >= 4);
   const onDevice = await call('GET', `/devices/${id}/users`, hr);
-  check('device user list contains EMP004', onDevice.json.data.some((u: any) => u.userId === 'EMP004'));
+  check('device user list contains 004', onDevice.json.data.some((u: any) => u.userId === '004'));
 
   const sync1 = await call('POST', `/devices/${id}/sync`, hr);
   check('sync from device pulls punches', sync1.json.success && sync1.json.records > 0);
@@ -76,11 +76,11 @@ async function main() {
   check('restart works', (await call('POST', `/devices/${id}/restart`, hr)).json.success === true);
 
   const users = (await call('GET', '/devices/enrollable-users', hr)).json;
-  const emp4 = users.find((u: any) => u.employeeId === 'EMP004');
+  const emp4 = users.find((u: any) => u.employeeId === '004');
   check('push one employee', (await call('POST', `/devices/${id}/users/${emp4.id}/push`, hr)).json.success === true);
   check('clear templates', (await call('POST', `/devices/${id}/users/${emp4.id}/clear-templates`, hr)).json.success === true);
   check('delete employee from device', (await call('DELETE', `/devices/${id}/users/${emp4.id}`, hr)).json.success === true);
-  check('employee no longer on device', !(await call('GET', `/devices/${id}/users`, hr)).json.data.some((u: any) => u.userId === 'EMP004'));
+  check('employee no longer on device', !(await call('GET', `/devices/${id}/users`, hr)).json.data.some((u: any) => u.userId === '004'));
 
   const logs = (await call('GET', `/devices/${id}/logs`, director)).json;
   check('sync history recorded', logs.some((l: any) => l.action === 'SYNC_PUNCHES' && l.success));

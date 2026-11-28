@@ -82,11 +82,14 @@ export default function LoginPage() {
               <input
                 id="identifier"
                 type={mode === 'admin' ? 'email' : 'text'}
+                inputMode={mode === 'employee' ? 'numeric' : undefined}
+                pattern={mode === 'employee' ? '[0-9]{1,9}' : undefined}
+                title={mode === 'employee' ? 'Numbers only, e.g. 004' : undefined}
                 autoComplete="username"
                 required
                 value={identifier}
                 onChange={(e) => setIdentifier(e.target.value)}
-                placeholder={mode === 'employee' ? 'e.g. EMP004' : 'name@hospital.com'}
+                placeholder={mode === 'employee' ? 'e.g. 004' : 'name@hospital.com'}
                 className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100"
               />
             </div>

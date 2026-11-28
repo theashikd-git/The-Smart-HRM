@@ -20,5 +20,6 @@ export function createZktecoClient(): ZktecoClient {
 @Module({
   controllers: [DevicesController],
   providers: [DevicesService, { provide: ZKTECO_CLIENT, useFactory: createZktecoClient }],
+  exports: [DevicesService],
 })
 export class DevicesModule {}

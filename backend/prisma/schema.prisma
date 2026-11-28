@@ -19,18 +19,21 @@ enum Role {
 // Foundation user account. Employee profile fields (department, designation,
 // shift, leave category) are added by the Employees module.
 model User {
-  id           Int        @id @default(autoincrement())
-  employeeId   String?    @unique // used by everyone except HR/Admin to log in
-  email        String?    @unique // used by HR/Admin to log in
-  name         String
-  passwordHash String
-  role         Role
-  isActive     Boolean    @default(true)
-  createdAt    DateTime   @default(now())
-  updatedAt    DateTime   @updatedAt
-  auditLogs    AuditLog[]
-  punches      DevicePunch[]
-  deviceLogs   DeviceLog[]
+  id                 Int           @id @default(autoincrement())
+  employeeId         String?       @unique // used by everyone except HR/Admin to log in
+  email              String?       @unique // used by HR/Admin to log in
+  name               String
+  passwordHash       String
+  role               Role
+  isActive           Boolean       @default(true)
+  // New Employee ID logins get a temporary password and must change it first.
+  mustChangePassword Boolean       @default(false)
+  createdAt          DateTime      @default(now())
+  updatedAt          DateTime      @updatedAt
+  auditLogs          AuditLog[]
+  punches            DevicePunch[]
+  deviceLogs         DeviceLog[]
+  employee           Employee?
 }
 
 model AuditLog {
@@ -117,4 +120,468 @@ model DeviceLog {
 
   @@index([deviceId, createdAt])
   @@index([action])
+}
+
+// ---------------------------------------------------------------------------
+// Organization: company, departments, shared designations
+// ---------------------------------------------------------------------------
+
+// One row (id = 1): the hospital's profile.
+model Company {
+  id          Int      @id @default(1)
+  name        String
+  code        String?
+  timeZone    String? // IANA name, e.g. Asia/Dhaka; empty = server time zone
+  officeStart String? // "HH:mm"
+  officeEnd   String? // "HH:mm"
+  workingDays Int[]    @default([]) // 0 = Sunday ... 6 = Saturday
+  address     String?
+  phone       String?
+  email       String?
+  website     String?
+  updatedAt   DateTime @updatedAt
+}
+
+model Department {
+  id           Int                 @id @default(autoincrement())
+  name         String              @unique
+  code         String?             @unique
+  description  String?
+  isActive     Boolean             @default(true)
+  managerId    Int? // department head
+  manager      Employee?           @relation("DepartmentManager", fields: [managerId], references: [id], onDelete: SetNull)
+  createdAt    DateTime            @default(now())
+  updatedAt    DateTime            @updatedAt
+  // Designations offered in this department (designations are shared).
+  designations Designation[]
+  employees    Employee[]
+  shifts       Shift[]
+  leaveTiers   LeaveApprovalTier[]
+}
+
+model Designation {
+  id          Int          @id @default(autoincrement())
+  name        String       @unique
+  description String?
+  isActive    Boolean      @default(true)
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+  departments Department[]
+  employees   Employee[]
+}
+
+// ---------------------------------------------------------------------------
+// Shifts (fixed and flexible)
+// ---------------------------------------------------------------------------
+
+enum ShiftType {
+  FIXED
+  FLEXIBLE
+}
+
+model Shift {
+  id                   Int           @id @default(autoincrement())
+  name                 String        @unique
+  code                 String?       @unique
+  type                 ShiftType     @default(FIXED)
+  startTime            String? // "HH:mm"; required for FIXED, optional window for FLEXIBLE
+  endTime              String? // "HH:mm"; may be earlier than startTime (overnight shift)
+  requiredMinutes      Int? // FLEXIBLE: minutes of work required per day
+  graceMinutes         Int           @default(0)
+  breakMinutes         Int           @default(0)
+  overtimeAfterMinutes Int           @default(0) // overtime counts only beyond this many extra minutes
+  weeklyOffDays        Int[]         @default([]) // 0 = Sunday ... 6 = Saturday
+  departmentId         Int? // empty = general shift usable by every department
+  department           Department?   @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+  isActive             Boolean       @default(true)
+  createdAt            DateTime      @default(now())
+  updatedAt            DateTime      @updatedAt
+  employees            Employee[]
+  rosterEntries        RosterEntry[]
+}
+
+// ---------------------------------------------------------------------------
+// Employees (profile of a User who logs in with an Employee ID)
+// ---------------------------------------------------------------------------
+
+enum Gender {
+  MALE
+  FEMALE
+  OTHER
+}
+
+enum MaritalStatus {
+  SINGLE
+  MARRIED
+  DIVORCED
+  WIDOWED
+}
+
+// Leave category; decides leave entitlement in the Leave module.
+enum LeaveCategory {
+  PERMANENT
+  PROVISION
+  CONTRACTUAL
+  TRIAL
+}
+
+enum EmploymentType {
+  FULL_TIME
+  PART_TIME
+  CONTRACT
+  INTERN
+}
+
+enum EmployeeStatus {
+  ACTIVE
+  RESIGNED
+}
+
+model Employee {
+  id                    Int            @id @default(autoincrement())
+  userId                Int            @unique
+  user                  User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  departmentId          Int?
+  department            Department?    @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+  designationId         Int?
+  designation           Designation?   @relation(fields: [designationId], references: [id], onDelete: SetNull)
+  shiftId               Int?
+  shift                 Shift?         @relation(fields: [shiftId], references: [id], onDelete: SetNull)
+  reportsToId           Int?
+  reportsTo             Employee?      @relation("ReportsTo", fields: [reportsToId], references: [id], onDelete: SetNull)
+  reports               Employee[]     @relation("ReportsTo")
+  headOf                Department[]   @relation("DepartmentManager")
+  // Private information
+  gender                Gender?
+  dateOfBirth           DateTime?      @db.Date
+  bloodGroup            String?
+  maritalStatus         MaritalStatus?
+  nationalId            String?        @unique
+  phone                 String?
+  personalEmail         String?
+  address               String?
+  emergencyContactName  String?
+  emergencyContactPhone String?
+  hiredDate             DateTime       @db.Date
+  // Device access settings
+  deviceUserId          String         @unique // user ID on the biometric device (defaults to the Employee ID)
+  rfidCard              String?
+  // Attendance settings
+  policyExempt          Boolean        @default(false)
+  policyExemptUntil     DateTime?      @db.Date
+  policyExemptReason    String?
+  // Payroll settings (no payroll calculation in this system)
+  employmentType        EmploymentType @default(FULL_TIME)
+  leaveCategory         LeaveCategory  @default(PERMANENT)
+  trialEndDate          DateTime?      @db.Date // end of probation / trial for this hire
+  salary                Decimal?       @db.Decimal(12, 2)
+  status                EmployeeStatus @default(ACTIVE)
+  resignedDate          DateTime?      @db.Date
+  resignReason          String?
+  createdAt             DateTime       @default(now())
+  updatedAt             DateTime       @updatedAt
+
+  attendance     Attendance[]
+  corrections    AttendanceCorrection[]
+  policyAbsences PolicyAbsence[]
+  leaveRequests  LeaveRequest[]
+  roster         RosterEntry[]
+
+  @@index([departmentId])
+  @@index([status])
+}
+
+enum HolidayType {
+  GOVERNMENT
+  COMPANY
+}
+
+/// A government or company holiday; one day or a range of days (inclusive).
+model Holiday {
+  id          Int         @id @default(autoincrement())
+  name        String
+  type        HolidayType @default(GOVERNMENT)
+  startDate   DateTime    @db.Date
+  endDate     DateTime    @db.Date
+  description String?
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+
+  @@index([startDate, endDate])
+}
+
+enum AttendanceStatus {
+  PRESENT
+  LATE
+  GRACE
+  ABSENT
+  HALF_DAY
+  SHORT_HOURS
+  ON_LEAVE
+  HOLIDAY
+  HOLIDAY_DUTY
+  WEEKLY_OFF
+}
+
+/// One processed day per employee, built from punches and the shift rules.
+model Attendance {
+  id              Int              @id @default(autoincrement())
+  employeeId      Int
+  employee        Employee         @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  date            DateTime         @db.Date // local calendar date of the duty
+  status          AttendanceStatus
+  shiftId         Int?
+  shiftName       String? // snapshot, so old records keep the shift they were worked under
+  scheduledStart  DateTime?
+  scheduledEnd    DateTime?
+  checkIn         DateTime?
+  checkOut        DateTime?
+  punchCount      Int              @default(0)
+  missingPunch    Boolean          @default(false) // checked in but no check-out
+  workMinutes     Int              @default(0)
+  lateMinutes     Int              @default(0)
+  earlyOutMinutes Int              @default(0)
+  overtimeMinutes Int              @default(0)
+  holidayName     String?
+  /// Set by an approved correction; recalculation leaves these days alone.
+  isManual        Boolean          @default(false)
+  note            String?
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+
+  @@unique([employeeId, date])
+  @@index([date])
+  @@index([status])
+}
+
+enum CorrectionStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+/// Manual punch or status correction. HR/Admin corrections apply at once; others wait for HR/Admin.
+model AttendanceCorrection {
+  id            Int               @id @default(autoincrement())
+  employeeId    Int
+  employee      Employee          @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  date          DateTime          @db.Date
+  checkIn       String? // HH:mm, local time
+  checkOut      String? // HH:mm, local time; earlier than check-in means the next day
+  setStatus     AttendanceStatus? // overrides the calculated status
+  reason        String
+  status        CorrectionStatus  @default(PENDING)
+  requestedById Int
+  decidedById   Int?
+  decidedAt     DateTime?
+  decisionNote  String?
+  createdAt     DateTime          @default(now())
+
+  @@index([status])
+  @@index([employeeId, date])
+}
+
+enum PolicyKind {
+  GRACE
+  LATE
+}
+
+enum WindowUnit {
+  DAYS
+  WEEKS
+  MONTHS
+}
+
+enum ResetMode {
+  WINDOW // counters start again with each window
+  EVERY_N_DAYS
+  NEVER
+}
+
+/// One version of a grace or late rule. Versions of the same policy share seriesId.
+model AttendancePolicy {
+  id                Int             @id @default(autoincrement())
+  seriesId          Int? // id of the first version; null on the first version itself
+  version           Int             @default(1)
+  name              String
+  kind              PolicyKind
+  isActive          Boolean         @default(true)
+  effectiveFrom     DateTime        @db.Date
+  effectiveTo       DateTime?       @db.Date // set when a newer version takes over
+  windowUnit        WindowUnit      @default(MONTHS)
+  windowLength      Int             @default(1)
+  freeCount         Int             @default(0) // grace: free grace arrivals per window
+  perAbsent         Int             @default(3) // every N counted arrivals = 1 absent day
+  resetMode         ResetMode       @default(WINDOW)
+  resetDays         Int?
+  // who it covers; the most specific match wins (employee, designation, department, everyone)
+  appliesToAll      Boolean         @default(true)
+  departmentIds     Int[]           @default([])
+  designationIds    Int[]           @default([])
+  employeeIds       Int[]           @default([])
+  exceptEmployeeIds Int[]           @default([])
+  createdAt         DateTime        @default(now())
+  updatedAt         DateTime        @updatedAt
+  absences          PolicyAbsence[]
+
+  @@index([kind, isActive])
+}
+
+/// A separate absent day caused by a group of grace or late arrivals; dated on the last arrival.
+model PolicyAbsence {
+  id           Int              @id @default(autoincrement())
+  employeeId   Int
+  employee     Employee         @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  policyId     Int
+  policy       AttendancePolicy @relation(fields: [policyId], references: [id], onDelete: Cascade)
+  kind         PolicyKind
+  date         DateTime         @db.Date
+  arrivalDates DateTime[]       @db.Date
+  createdAt    DateTime         @default(now())
+
+  @@unique([employeeId, policyId, date])
+  @@index([date])
+}
+
+enum LeaveKind {
+  STANDARD
+  COMPENSATORY // claimed against an overtime / holiday duty day
+  MATERNITY
+  UNPAID // no balance
+}
+
+model LeaveType {
+  id               Int            @id @default(autoincrement())
+  name             String         @unique
+  code             String?        @unique
+  kind             LeaveKind      @default(STANDARD)
+  isPaid           Boolean        @default(true)
+  requiresDocument Boolean        @default(false)
+  allowHalfDay     Boolean        @default(true)
+  isActive         Boolean        @default(true)
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+  policies         LeavePolicy[]
+  requests         LeaveRequest[]
+}
+
+/// How much of a leave type each employee category gets per service year.
+model LeavePolicy {
+  id              Int           @id @default(autoincrement())
+  leaveTypeId     Int
+  leaveType       LeaveType     @relation(fields: [leaveTypeId], references: [id], onDelete: Cascade)
+  category        LeaveCategory
+  daysPerYear     Decimal       @db.Decimal(5, 1)
+  carryForward    Boolean       @default(false)
+  maxCarryForward Decimal       @default(0) @db.Decimal(5, 1)
+  updatedAt       DateTime      @updatedAt
+
+  @@unique([leaveTypeId, category])
+}
+
+enum ApproverType {
+  REPORTS_TO // the employee's reporting superior
+  USER // a specific person
+}
+
+/// One tier of a department's leave approval chain (level 1 decides first).
+model LeaveApprovalTier {
+  id           Int          @id @default(autoincrement())
+  departmentId Int
+  department   Department   @relation(fields: [departmentId], references: [id], onDelete: Cascade)
+  level        Int
+  type         ApproverType
+  userId       Int?
+
+  @@unique([departmentId, level])
+}
+
+enum DayPart {
+  FULL
+  FIRST_HALF
+  SECOND_HALF
+}
+
+enum LeaveStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  CANCELLED
+}
+
+model LeaveRequest {
+  id              Int           @id @default(autoincrement())
+  employeeId      Int
+  employee        Employee      @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  leaveTypeId     Int
+  leaveType       LeaveType     @relation(fields: [leaveTypeId], references: [id])
+  startDate       DateTime      @db.Date
+  endDate         DateTime      @db.Date
+  dayPart         DayPart       @default(FULL)
+  days            Decimal       @db.Decimal(5, 1)
+  reason          String
+  overtimeDate    DateTime?     @db.Date // compensatory leave: the overtime day it is claimed against
+  status          LeaveStatus   @default(PENDING)
+  /// Approval tiers resolved when the request was filed: [{ level, userId }]
+  chain           Json          @default("[]")
+  currentLevel    Int           @default(1)
+  filedById       Int
+  cancelRequested Boolean       @default(false)
+  cancelReason    String?
+  decidedAt       DateTime?
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+  actions         LeaveAction[]
+
+  @@index([employeeId, startDate])
+  @@index([status])
+}
+
+/// History of each request: filed, approved/rejected per tier, cancel requested/approved, cancelled.
+model LeaveAction {
+  id        Int          @id @default(autoincrement())
+  requestId Int
+  request   LeaveRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  userId    Int
+  action    String
+  level     Int?
+  note      String?
+  createdAt DateTime     @default(now())
+
+  @@index([requestId])
+}
+
+// ---------------------------------------------------------------------------
+// Duty roster: one row per employee per day (a shift or a day off)
+// ---------------------------------------------------------------------------
+
+enum RosterState {
+  ACTIVE // shiftId/isOff is in effect
+  PENDING // shiftId/isOff is asked for; the prev* values stay in effect until HR/Admin approves
+  REMOVAL_PENDING // in effect; clearing it was asked for and waits for HR/Admin
+}
+
+model RosterEntry {
+  id            Int         @id @default(autoincrement())
+  employeeId    Int
+  employee      Employee    @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  date          DateTime    @db.Date
+  shiftId       Int?
+  shift         Shift?      @relation(fields: [shiftId], references: [id], onDelete: Restrict)
+  isOff         Boolean     @default(false)
+  state         RosterState @default(ACTIVE)
+  // what is in effect while a PENDING change waits (prevExists = false: nothing was rostered)
+  prevExists    Boolean     @default(false)
+  prevShiftId   Int?
+  prevIsOff     Boolean     @default(false)
+  reason        String?
+  requestedById Int?
+  requestedAt   DateTime?
+  updatedById   Int?
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+
+  @@unique([employeeId, date])
+  @@index([date])
+  @@index([state])
 }

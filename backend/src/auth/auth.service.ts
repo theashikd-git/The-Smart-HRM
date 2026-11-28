@@ -58,8 +58,8 @@ export class AuthService {
     return { accessToken, user: this.publicUser(user) };
   }
 
-  publicUser(u: Pick<User, 'id' | 'name' | 'role' | 'employeeId' | 'email'>) {
-    return { id: u.id, name: u.name, role: u.role, employeeId: u.employeeId, email: u.email };
+  publicUser(u: Pick<User, 'id' | 'name' | 'role' | 'employeeId' | 'email' | 'mustChangePassword'>) {
+    return { id: u.id, name: u.name, role: u.role, employeeId: u.employeeId, email: u.email, mustChangePassword: u.mustChangePassword };
   }
 
   async changePassword(userId: number, currentPassword: string, newPassword: string, ip?: string) {
@@ -72,7 +72,7 @@ export class AuthService {
     }
     await this.prisma.user.update({
       where: { id: userId },
-      data: { passwordHash: await bcrypt.hash(newPassword, 10) },
+      data: { passwordHash: await bcrypt.hash(newPassword, 10), mustChangePassword: false },
     });
     await this.audit.log({ userId, action: 'PASSWORD_CHANGED', entity: 'User', ip });
     return { message: 'Password changed' };

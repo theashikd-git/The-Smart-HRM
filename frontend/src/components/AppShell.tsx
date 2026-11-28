@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import { useAuth } from '@/store/auth';
 import { ROLE_INFO } from '@/lib/nav';
 import { Logo } from './Logo';
+import { ForcePasswordChange } from './ForcePasswordChange';
 
 /**
  * Portal layout used by every signed-in screen: a fixed sidebar on large
@@ -24,16 +25,29 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   useEffect(() => setMenuOpen(false), [pathname]);
 
+  // expired session: sign out and go to the login page
+  useEffect(() => {
+    const onUnauthorized = () => {
+      logout();
+      router.replace('/login');
+    };
+    window.addEventListener('hrm:unauthorized', onUnauthorized);
+    return () => window.removeEventListener('hrm:unauthorized', onUnauthorized);
+  }, [logout, router]);
+
   if (!ready || !token || !user) return null;
   const info = ROLE_INFO[user.role];
-  const current = info.nav.find((n) => n.href && pathname.startsWith(n.href));
+  // the longest matching link wins, so /roster/approvals marks Roster Approvals, not Duty Roster
+  const current = info.nav
+    .filter((n) => n.href && (pathname === n.href || pathname.startsWith(`${n.href}/`)))
+    .sort((a, b) => b.href!.length - a.href!.length)[0];
   const initials = user.name.split(/\s+/).map((p) => p[0]).slice(0, 2).join('').toUpperCase();
 
   const nav = (
     <nav aria-label="Main navigation" className="flex-1 overflow-y-auto px-3 py-4">
       <ul className="space-y-1 text-sm">
         {info.nav.map((item) => {
-          const active = !!item.href && pathname.startsWith(item.href);
+          const active = item === current;
           return (
             <li key={item.label}>
               {item.href ? (
@@ -72,7 +86,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <div className="min-h-screen">
       {/* Sidebar: fixed on large screens */}
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 border-r lg:block">{sidebar}</aside>
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 border-r lg:block print:!hidden">{sidebar}</aside>
 
       {/* Sidebar: slide-in menu on small screens */}
       {menuOpen && (
@@ -82,8 +96,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </div>
       )}
 
-      <div className="flex min-h-screen flex-col lg:pl-64">
-        <header className="sticky top-0 z-20 flex h-16 shrink-0 items-center gap-3 border-b bg-white/95 px-4 backdrop-blur sm:px-6 lg:px-8">
+      <div className="flex min-h-screen flex-col lg:pl-64 print:!pl-0">
+        <header className="sticky top-0 z-20 flex h-16 print:!hidden shrink-0 items-center gap-3 border-b bg-white/95 px-4 backdrop-blur sm:px-6 lg:px-8">
           <button
             type="button"
             onClick={() => setMenuOpen(true)}
@@ -118,8 +132,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
         </header>
 
-        <main className="flex-1 px-4 py-6 sm:px-6 lg:px-8">
-          <div className="mx-auto w-full max-w-6xl">{children}</div>
+        <main className="flex-1 px-4 py-6 sm:px-6 lg:px-8 print:p-0">
+          <div className="mx-auto w-full max-w-6xl print:max-w-none">{user.mustChangePassword ? <ForcePasswordChange /> : children}</div>
         </main>
       </div>
     </div>

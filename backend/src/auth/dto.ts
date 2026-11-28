@@ -1,7 +1,10 @@
-import { IsEmail, IsNotEmpty, IsString, MaxLength, MinLength } from 'class-validator';
+import { IsEmail, IsNotEmpty, IsString, Matches, MaxLength, MinLength } from 'class-validator';
+import { Transform } from 'class-transformer';
+import { EMPLOYEE_ID_MESSAGE, EMPLOYEE_ID_PATTERN } from '../common/employee-id';
 
 export class EmployeeLoginDto {
-  @IsString() @IsNotEmpty() @MaxLength(50)
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
+  @IsString() @Matches(EMPLOYEE_ID_PATTERN, { message: EMPLOYEE_ID_MESSAGE })
   employeeId: string;
 
   @IsString() @IsNotEmpty() @MaxLength(200)

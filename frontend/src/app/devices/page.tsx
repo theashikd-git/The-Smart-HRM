@@ -416,11 +416,11 @@ function EmployeesTab({
             </thead>
             <tbody className="divide-y">
               {(Array.isArray(users.data) ? users.data : []).map((u) => {
-                const on = enrolled.has(u.employeeId);
+                const on = enrolled.has(u.deviceUserId ?? u.employeeId);
                 return (
                   <tr key={u.id}>
                     <td className="px-4 py-2.5 font-medium">{u.name}</td>
-                    <td className="px-4 py-2.5 font-mono text-xs">{u.employeeId}</td>
+                    <td className="px-4 py-2.5 font-mono text-xs">{u.employeeId}{u.deviceUserId && u.deviceUserId !== u.employeeId && <span className="text-slate-500"> (device {u.deviceUserId})</span>}</td>
                     <td className="px-4 py-2.5">
                       {onDevice.isPending ? '…' : on ? <span className="text-brand-700">Yes</span> : <span className="text-slate-400">No</span>}
                     </td>

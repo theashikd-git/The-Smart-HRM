@@ -43,6 +43,7 @@ export interface EnrollableUser {
   name: string;
   employeeId: string;
   role: string;
+  deviceUserId?: string;
 }
 
 export interface DeviceLogRow {

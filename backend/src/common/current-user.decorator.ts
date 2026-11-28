@@ -7,6 +7,7 @@ export interface AuthUser {
   name: string;
   employeeId: string | null;
   email: string | null;
+  mustChangePassword: boolean;
 }
 
 export const CurrentUser = createParamDecorator((_: unknown, ctx: ExecutionContext): AuthUser => {

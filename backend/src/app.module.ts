@@ -6,16 +6,26 @@ import { AuditModule } from './audit/audit.module';
 import { AuthModule } from './auth/auth.module';
 import { JwtAuthGuard } from './auth/jwt-auth.guard';
 import { RolesGuard } from './common/roles.guard';
+import { TemporaryPasswordGuard } from './common/temp-password.guard';
+import { OrganizationModule } from './organization/organization.module';
+import { ShiftsModule } from './shifts/shifts.module';
+import { HolidaysModule } from './holidays/holidays.module';
+import { AttendanceModule } from './attendance/attendance.module';
+import { LeaveModule } from './leave/leave.module';
+import { RosterModule } from './roster/roster.module';
+import { EventsModule } from './events/app-events';
+import { EmployeesModule } from './employees/employees.module';
 import { HealthController } from './health.controller';
 import { DevicesModule } from './devices/devices.module';
 
 @Module({
-  imports: [ConfigModule.forRoot({ isGlobal: true }), PrismaModule, AuditModule, AuthModule, DevicesModule],
+  imports: [ConfigModule.forRoot({ isGlobal: true }), PrismaModule, AuditModule, EventsModule, AuthModule, DevicesModule, OrganizationModule, ShiftsModule, EmployeesModule, HolidaysModule, AttendanceModule, LeaveModule, RosterModule],
   controllers: [HealthController],
   providers: [
     // Global guards: every route needs a valid JWT unless marked @Public(),
     // and @Roles(...) is enforced on the backend.
     { provide: APP_GUARD, useClass: JwtAuthGuard },
+    { provide: APP_GUARD, useClass: TemporaryPasswordGuard },
     { provide: APP_GUARD, useClass: RolesGuard },
   ],
 })

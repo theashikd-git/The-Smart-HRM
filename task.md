@@ -53,14 +53,81 @@ Per module, tasks are grouped Database → Backend → Frontend → Roles. Tasks
 **Roles**
 - [x] HR/Admin manage devices; removal Admin only; Director read-only; others no access (enforced in backend)
 
+## Change request: numeric Employee IDs (owner request, 2026-11-28)
+- [x] Employee IDs are numbers only (001, 002, ...); data migration renames EMP001 -> 001 without a reset
+- [x] Login, seed, tests and README updated
+
+## Modules 1-2: Organization, Shifts, Employees (2026-11-28)
+**Database**
+- [x] `Company`, `Department`, `Designation` (shared, many-to-many with departments), `Shift` (fixed/flexible), `Employee` profile linked to `User`, `User.mustChangePassword`; migration `20261128140000_organization_shifts_employees` (creates profiles for existing Employee ID logins)
+
+**Backend**
+- [x] Company profile (Admin edits), departments and designations CRUD with old/new values in the audit log
+- [x] Shifts CRUD: fixed (overnight ok) and flexible, grace, break, weekly off days; type changes audited
+- [x] Employees: add (next numeric ID, temporary password), edit, view, list with search/department/status, resign and reinstate, reset password
+- [x] First sign-in must change the temporary password (enforced in the backend)
+- [x] New/changed employees pushed to active devices automatically; resigned ones removed; punches matched by device user ID
+- [x] e2e checks (45)
+
+**Frontend**
+- [x] Organization (Departments, Designations, Company), Shifts, Employees list/add/edit/view with the four form tabs, My Profile, forced password change
+
+**Plan 3.2-3.4 alignment (2026-11-28)**
+- [x] Employment type (full time/part time/contract/intern) separate from leave category (permanent/provision/contractual/trial); trial end date; policy exemption with until date and reason; migration `20261128150000_employee_fields_org_settings` keeps old values as leave category
+- [x] Department head; company code, time zone, office hours, working days
+- [x] Department-specific shifts (only for people in that department), overtime-after setting, flexible shifts have no grace
+- [x] Designation names unique ignoring case; unlinking a designation from a department keeps current holders; e2e checks now 50
+
+**Roles**
+- [x] HR/Admin manage; Director read-only (no salary); Manager/Supervisor see own department (Supervisor never sees a Manager); Employee sees own profile
+
+## Module 4: Government Holidays (2026-11-28)
+- [x] `Holiday` (government or company, one day or a range up to 31 days); migration `20261128160000_holidays`
+- [x] Add, edit, delete (HR/Admin) with audit log; overlapping dates rejected; every signed-in user can view
+- [x] `HolidaysService.datesBetween()` ready for Attendance and Dashboard to show Holiday instead of Absent
+- [x] Holidays screen with year switcher, next holiday, read-only for other roles
+- [x] e2e checks (24)
+
+## Module 5: Attendance, part 1 (2026-11-28)
+- [x] `Attendance` (one record per employee per day) and `AttendanceCorrection`; migration `20261128170000_attendance`
+- [x] Punches processed with the shift rules (or company office hours): Present, Grace, Late, Absent, Half day, Short hours, Holiday, Holiday duty, Weekly off; late, early-out, overtime and worked minutes; overnight shifts; missing punch
+- [x] Processing after every device sync, after holiday changes, on a timer (ATTENDANCE_PROCESS_MINUTES) and with Recalculate (HR/Admin); corrected days are never overwritten
+- [x] Manual punches and status corrections: HR/Admin apply at once; Manager/Supervisor send to HR for approve/reject; audit log
+- [x] Attendance screen: Report (printable A4 with letterhead), Monthly (CSV), Late, Absent, Overtime, Corrections; day details with raw punches; My/Team Attendance scoped by role
+- [x] e2e checks (52)
+- [x] Part 2 (2026-11-28): grace and late policies (window, free graces, every X = 1 absent, reset each window / every N days / never), policy absent days dated on the last arrival and linked to it, coverage (everyone, departments, designations, employees, Except) with most specific winning, exemptions, versions with effective dates, Recalculate from date; Policies tab; Policy Absent in Absent report, Monthly summary and printed report; migration `20261128180000_attendance_policies`; 32 e2e checks
+
+## Module 6: Leave Management (2026-11-28)
+- [x] Leave types (Casual, Sick, Annual, Compensatory, Maternity, Unpaid seeded; add/edit, half day, paid/unpaid, needs document) and policy days per service year by employee category, with carry forward up to a limit; migration `20261128190000_leave`
+- [x] Balances per service year from each employee's hiring anniversary (entitled, carried, used, waiting, left); no stored balances
+- [x] Leave request and Leave on behalf (HR/Admin/Manager/Supervisor); weekly off days and holidays not counted; half days; overlap check; balance check
+- [x] Compensatory leave only for a holiday duty day or a day with 4+ hours overtime, claimed once; maternity at most 112 calendar days and 2 years of service
+- [x] Approval workflow per department (reporting superior or a named person, in order); no steps = HR/Admin; HR/Admin can decide at any step; reject needs a reason
+- [x] Withdraw a pending request; cancelling approved leave needs a reason and goes through the same approval; HR/Admin/Manager can cancel directly; history of every action; audit log
+- [x] Approved leave marks attendance days On leave
+- [x] Screens: My Leave, Approvals, All/Team Requests, Leave Policy, Leave Workflows
+- [x] e2e checks (68)
+- [ ] Leave document upload (waits for file storage, shared with photo/logo upload)
+- [ ] Probation/trial end alerts (with Notifications, 3.12)
+
+## Module 7: Duty Roster + Roster Approvals (2026-11-28)
+- [x] `RosterEntry` (one row per employee per day: a shift or a day off; Pending / Removal pending keep the duty they would replace); migration `20261128200000_roster`
+- [x] Rules: today and later take effect at once; past dates need a reason; HR/Admin past changes apply at once; Manager/Supervisor past changes wait for HR/Admin; clearing a past duty is Removal pending; Manager/Supervisor see and edit their own department only; audit log
+- [x] Attendance follows the roster: a rostered shift is a working day (even on the shift's weekly off), a rostered day off is a weekly off; pending changes count only once approved
+- [x] Duty Roster screen: week/month grid, staged edits with Save/Discard, Random Roster, Assign Multiple (rotate shifts month to month), random day off per employee, stat cards, Today's Coverage, sticky Shift Summary, legend, attendance dots, leave and holidays
+- [x] Roster Approvals screen (HR/Admin): new duty / change / clear, who asked and why, approve or reject one or many; decisions act on the exact row and repeat approvals are harmless
+- [x] My Calendar for employees (own roster, month calendar)
+- [x] e2e checks (42)
+- [ ] Employee notifications on duty changes (with Notifications, 3.12)
+
 ## Later modules (build order, tasks TBD until each starts)
-- [ ] 1. Org Structure (Departments, Designations, Shifts)
-- [ ] 2. Employees
+- [x] 1. Org Structure (Departments, Designations, Shifts), 2026-11-28
+- [x] 2. Employees, 2026-11-28
 - [x] 3. Devices (built early on owner request, 2026-11-28; see below)
-- [ ] 4. Government Holidays
-- [ ] 5. Attendance
-- [ ] 6. Leave Management
-- [ ] 7. Duty Roster + approval workflow
+- [x] 4. Government Holidays, 2026-11-28
+- [x] 5. Attendance, 2026-11-28
+- [x] 6. Leave Management, 2026-11-28
+- [x] 7. Duty Roster + approval workflow, 2026-11-28
 - [ ] 8. Dashboard
 - [ ] 9. Reports & Activity Log
 - [ ] 10. Search, Director oversight, polish

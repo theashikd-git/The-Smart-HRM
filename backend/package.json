@@ -10,8 +10,13 @@
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma migrate dev",
     "db:seed": "ts-node prisma/seed.ts",
-    "test:e2e": "ts-node test/auth.e2e.ts && ts-node test/devices.e2e.ts",
-    "test:devices": "ts-node test/devices.e2e.ts"
+    "test:e2e": "ts-node test/auth.e2e.ts && ts-node test/devices.e2e.ts && ts-node test/hr.e2e.ts && ts-node test/holidays.e2e.ts && ts-node test/attendance.e2e.ts && ts-node test/policies.e2e.ts && ts-node test/leave.e2e.ts && ts-node test/roster.e2e.ts",
+    "test:devices": "ts-node test/devices.e2e.ts",
+    "test:hr": "ts-node test/hr.e2e.ts",
+    "test:holidays": "ts-node test/holidays.e2e.ts",
+    "test:attendance": "ts-node test/attendance.e2e.ts && ts-node test/policies.e2e.ts",
+    "test:leave": "ts-node test/leave.e2e.ts",
+    "test:roster": "ts-node test/roster.e2e.ts"
   },
   "prisma": {
     "seed": "ts-node prisma/seed.ts"

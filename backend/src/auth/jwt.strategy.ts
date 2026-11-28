@@ -26,6 +26,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
       name: user.name,
       employeeId: user.employeeId,
       email: user.email,
+      mustChangePassword: user.mustChangePassword,
     };
   }
 }

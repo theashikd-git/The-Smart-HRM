@@ -14,21 +14,28 @@ const demoUsers: {
 }[] = [
   { name: 'Demo Admin', role: Role.ADMIN, email: 'admin@hrm.local' },
   { name: 'Demo HR', role: Role.HR, email: 'hr@hrm.local' },
-  { name: 'Demo Director', role: Role.DIRECTOR, employeeId: 'EMP001' },
-  { name: 'Demo Manager', role: Role.MANAGER, employeeId: 'EMP002' },
-  { name: 'Demo Supervisor', role: Role.SUPERVISOR, employeeId: 'EMP003' },
-  { name: 'Demo Employee', role: Role.EMPLOYEE, employeeId: 'EMP004' },
+  { name: 'Demo Director', role: Role.DIRECTOR, employeeId: '001' },
+  { name: 'Demo Manager', role: Role.MANAGER, employeeId: '002' },
+  { name: 'Demo Supervisor', role: Role.SUPERVISOR, employeeId: '003' },
+  { name: 'Demo Employee', role: Role.EMPLOYEE, employeeId: '004' },
 ];
 
 async function main() {
   const passwordHash = await bcrypt.hash(DEMO_PASSWORD, 10);
   for (const u of demoUsers) {
     const where = u.email ? { email: u.email } : { employeeId: u.employeeId! };
-    await prisma.user.upsert({
+    const user = await prisma.user.upsert({
       where,
       update: {},
       create: { ...u, passwordHash },
     });
+    // Employee ID logins also get an employee profile (never overwritten).
+    if (user.employeeId) {
+      const has = await prisma.employee.findFirst({ where: { OR: [{ userId: user.id }, { deviceUserId: user.employeeId }] } });
+      if (!has) {
+        await prisma.employee.create({ data: { userId: user.id, deviceUserId: user.employeeId, hiredDate: new Date(new Date().toISOString().slice(0, 10)) } });
+      }
+    }
   }
   console.log(`Seeded ${demoUsers.length} demo users (password: ${DEMO_PASSWORD})`);
 }

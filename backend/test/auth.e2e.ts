@@ -33,28 +33,28 @@ async function main() {
   const hr = await call('/auth/login/admin', { email: 'HR@hrm.local', password: PW });
   check('hr logs in with email (case-insensitive)', hr.status === 200 && hr.json.user.role === 'HR');
 
-  for (const [id, role] of [['EMP001', 'DIRECTOR'], ['EMP002', 'MANAGER'], ['EMP003', 'SUPERVISOR'], ['EMP004', 'EMPLOYEE']]) {
+  for (const [id, role] of [['001', 'DIRECTOR'], ['002', 'MANAGER'], ['003', 'SUPERVISOR'], ['004', 'EMPLOYEE']]) {
     const r = await call('/auth/login/employee', { employeeId: id, password: PW });
     check(`${role} logs in with employee id`, r.status === 200 && r.json.user.role === role);
   }
 
   check('wrong password rejected', (await call('/auth/login/admin', { email: 'admin@hrm.local', password: 'nope' })).status === 401);
   check('employee cannot use admin login', (await call('/auth/login/admin', { email: 'emp@hrm.local', password: PW })).status === 401);
-  check('admin cannot use employee-id login', (await call('/auth/login/employee', { employeeId: 'admin@hrm.local', password: PW })).status === 401);
-  check('bad payload rejected', (await call('/auth/login/employee', { employeeId: 'EMP001' })).status === 400);
+  check('admin cannot use employee-id login (email rejected as Employee ID)', (await call('/auth/login/employee', { employeeId: 'admin@hrm.local', password: PW })).status === 400);
+  check('bad payload rejected', (await call('/auth/login/employee', { employeeId: '001' })).status === 400);
 
   const me = await call('/auth/me', undefined, admin.json.accessToken);
   check('me returns user', me.status === 200 && me.json.email === 'admin@hrm.local');
 
-  const emp = await call('/auth/login/employee', { employeeId: 'EMP004', password: PW });
+  const emp = await call('/auth/login/employee', { employeeId: '004', password: PW });
   const t = emp.json.accessToken;
   check('change password: wrong current rejected', (await call('/auth/change-password', { currentPassword: 'x', newPassword: 'NewPass@123' }, t)).status === 400);
   check('change password: too short rejected', (await call('/auth/change-password', { currentPassword: PW, newPassword: 'short' }, t)).status === 400);
   check('change password works', (await call('/auth/change-password', { currentPassword: PW, newPassword: 'NewPass@123' }, t)).status === 200);
-  check('old password no longer works', (await call('/auth/login/employee', { employeeId: 'EMP004', password: PW })).status === 401);
-  check('new password works', (await call('/auth/login/employee', { employeeId: 'EMP004', password: 'NewPass@123' })).status === 200);
+  check('old password no longer works', (await call('/auth/login/employee', { employeeId: '004', password: PW })).status === 401);
+  check('new password works', (await call('/auth/login/employee', { employeeId: '004', password: 'NewPass@123' })).status === 200);
   // restore demo password
-  const t2 = (await call('/auth/login/employee', { employeeId: 'EMP004', password: 'NewPass@123' })).json.accessToken;
+  const t2 = (await call('/auth/login/employee', { employeeId: '004', password: 'NewPass@123' })).json.accessToken;
   await call('/auth/change-password', { currentPassword: 'NewPass@123', newPassword: PW }, t2);
 
   const { PrismaClient } = await import('@prisma/client');

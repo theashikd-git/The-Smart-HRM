@@ -8,6 +8,8 @@ export interface AuthUser {
   role: Role;
   employeeId: string | null;
   email: string | null;
+  /** Set for new Employee ID logins until they replace the temporary password. */
+  mustChangePassword?: boolean;
 }
 
 export class ApiError extends Error {
@@ -29,6 +31,8 @@ export async function api<T>(path: string, opts: { method?: string; body?: unkno
   }
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
+    // an expired or revoked session: let the app sign out
+    if (res.status === 401 && opts.token && typeof window !== 'undefined') window.dispatchEvent(new Event('hrm:unauthorized'));
     const m = Array.isArray(data.message) ? data.message.join(', ') : data.message;
     throw new ApiError(res.status, m ?? 'Something went wrong');
   }

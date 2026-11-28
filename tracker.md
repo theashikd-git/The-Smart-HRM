@@ -7,3 +7,11 @@
 | 2026-11-18 | 0 Foundation (change) | Removed Docker (compose file, Dockerfiles, .dockerignore); docs updated; README added with Node.js + PostgreSQL setup steps | Claude (for X-Pie) |
 | 2026-11-28 | Layout fix | Portal layout rebuilt: aligned sidebar, top bar and content; mobile menu | Claude (for X-Pie) |
 | 2026-11-28 | 3 Devices | Device CRUD, test connection, sync punches, push/delete employees, clear templates, sync time, restart, history, auto pull + heartbeat, mock mode; Devices screen; 32 e2e checks | Claude (for X-Pie) |
+| 2026-11-28 | Change | Employee IDs numeric (001); safe data migration | Claude (for X-Pie) |
+| 2026-11-28 | 1 Org + 2 Employees | Company, departments, designations, shifts, employees (four tabs, temp password, resign/reinstate, device push), My Profile; 45 e2e checks | Claude (for X-Pie) |
+| 2026-11-28 | 1-2 Plan alignment | Employment type vs leave category, trial end, exemption reason/until, department head, company time zone/office hours/working days, department shifts, overtime-after; 50 HR e2e checks | Claude (for X-Pie) |
+| 2026-11-28 | 4 Government Holidays | Holiday CRUD (single or multi-day, government/company), overlap check, audit log, Holidays screen for all roles (manage: HR/Admin); 24 e2e checks | Claude (for X-Pie) |
+| 2026-11-28 | 5 Attendance (part 1) | Daily attendance from punches and shift rules, statuses, overtime, corrections with approval, recalculate, Attendance screen with printable report and monthly CSV; 52 e2e checks | Claude (for X-Pie) |
+| 2026-11-28 | 5 Attendance (part 2) | Grace/late policies with versions, coverage and Except list, exemptions, policy absent days linked to arrivals, Policies tab, Policy Absent in reports; 32 e2e checks | Claude (for X-Pie) |
+| 2026-11-28 | 6 Leave Management | Leave types and category policy, service-year balances with carry forward, requests and leave on behalf, department approval steps, withdraw/cancel with approval, compensatory and maternity rules, On leave in attendance; 68 e2e checks | Claude (for X-Pie) |
+| 2026-11-28 | 7 Duty Roster + Approvals | Week/month roster with staged edits, Random Roster, Assign Multiple, coverage and shift summary; past-date rules with HR approval queue; attendance follows the roster; My Calendar; 42 e2e checks | Claude (for X-Pie) |
