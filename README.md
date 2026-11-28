@@ -71,10 +71,10 @@ All demo accounts use the password `Password@123`. Change or remove them before 
 |---|---|---|
 | Administrator Login | `admin@hrm.local` | Admin |
 | Administrator Login | `hr@hrm.local` | HR |
-| Employee Login | `EMP001` | Director |
-| Employee Login | `EMP002` | Manager |
-| Employee Login | `EMP003` | Supervisor |
-| Employee Login | `EMP004` | Employee |
+| Employee Login | `001` | Director |
+| Employee Login | `002` | Manager |
+| Employee Login | `003` | Supervisor |
+| Employee Login | `004` | Employee |
 
 HR and Admin log in with email and password. Everyone else logs in with Employee ID and password.
 
