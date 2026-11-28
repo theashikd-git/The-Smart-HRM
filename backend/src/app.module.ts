@@ -7,9 +7,10 @@ import { AuthModule } from './auth/auth.module';
 import { JwtAuthGuard } from './auth/jwt-auth.guard';
 import { RolesGuard } from './common/roles.guard';
 import { HealthController } from './health.controller';
+import { DevicesModule } from './devices/devices.module';
 
 @Module({
-  imports: [ConfigModule.forRoot({ isGlobal: true }), PrismaModule, AuditModule, AuthModule],
+  imports: [ConfigModule.forRoot({ isGlobal: true }), PrismaModule, AuditModule, AuthModule, DevicesModule],
   controllers: [HealthController],
   providers: [
     // Global guards: every route needs a valid JWT unless marked @Public(),

@@ -78,8 +78,20 @@ All demo accounts use the password `Password@123`. Change or remove them before 
 
 HR and Admin log in with email and password. Everyone else logs in with Employee ID and password.
 
+## Biometric device (fingerprint)
+Sign in as HR or Admin and open **Devices** in the menu. Add a device with its IP address and port (ZKTeco default 4370), then use **Test connection**, **Send all employees** and **Sync from device**. Director can view devices read-only; only Admin can remove a device.
+
+The backend runs in **mock mode** by default, so everything works without hardware. In mock mode any IP starting with `192.0.2.` acts as an offline device, so you can see how errors look.
+
+To use the real uFace 800 Plus: connect it to the same network as the server, give it a fixed IP, then in `backend/.env` set `DEVICE_MODE=real` and restart the backend. The real driver is written but not yet tested on a physical device.
+
+## After pulling new code
+From `backend`: stop `npm run start:dev`, then run `npm install`, `npx prisma migrate deploy` and `npm run start:dev`. Use `migrate deploy`, not `migrate dev`: it never resets the database and does not need the CREATEDB permission. If a command ever offers to reset the database, answer **no**.
+
+From `frontend`: stop `npm run dev`, run `npm install`, then `npm run dev`. If the screen looks stale, delete the `frontend/.next` folder once and start again.
+
 ## Tests
-With the database seeded, from `backend`: `npm run test:e2e` (checks login for every role, wrong passwords, role separation, change password and the audit log; it restores the demo password afterwards).
+With the database seeded, from `backend`: `npm run test:e2e`. It runs the login checks (every role, wrong passwords, role separation, change password, audit log) and the device checks (add/edit/remove, roles, test connection, push employees, sync punches without duplicates, offline device, audit log) in mock mode. It restores the demo password and removes its test devices and punches afterwards.
 
 ## Project documents
 `plan.md` (scope and plan), `task.md` (tasks per module), `tracker.md` (progress log), `AGENTS.md` (rules for contributors and AI agents), `AI_WORKFLOW.md`.

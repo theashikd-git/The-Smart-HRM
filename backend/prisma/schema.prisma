@@ -29,6 +29,8 @@ model User {
   createdAt    DateTime   @default(now())
   updatedAt    DateTime   @updatedAt
   auditLogs    AuditLog[]
+  punches      DevicePunch[]
+  deviceLogs   DeviceLog[]
 }
 
 model AuditLog {
@@ -43,5 +45,76 @@ model AuditLog {
 
   @@index([createdAt])
   @@index([userId])
+  @@index([action])
+}
+
+// ---------------------------------------------------------------------------
+// Module 3: Devices (ZKTeco biometric terminals, e.g. uFace 800 Plus)
+// ---------------------------------------------------------------------------
+
+enum DeviceStatus {
+  UNKNOWN
+  ONLINE
+  OFFLINE
+}
+
+model Device {
+  id           Int           @id @default(autoincrement())
+  name         String
+  ipAddress    String
+  port         Int           @default(4370)
+  location     String?
+  isActive     Boolean       @default(true) // included in the automatic pull and heartbeat
+  status       DeviceStatus  @default(UNKNOWN)
+  serialNumber String?
+  deviceModel  String?
+  firmware     String?
+  userCount    Int?
+  logCount     Int?
+  lastSeenAt   DateTime?
+  lastSyncAt   DateTime?
+  lastError    String?
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+  punches      DevicePunch[]
+  logs         DeviceLog[]
+
+  @@unique([ipAddress, port])
+}
+
+// Raw punch pulled from a device. The Attendance module turns these into
+// daily attendance records.
+model DevicePunch {
+  id           Int      @id @default(autoincrement())
+  deviceId     Int?
+  device       Device?  @relation(fields: [deviceId], references: [id], onDelete: SetNull)
+  deviceUserId String // the user ID stored on the device (our Employee ID)
+  userId       Int?
+  user         User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  punchTime    DateTime
+  source       String   @default("DEVICE")
+  createdAt    DateTime @default(now())
+
+  // Re-syncing never stores the same punch twice.
+  @@unique([deviceId, deviceUserId, punchTime])
+  @@index([punchTime])
+  @@index([userId])
+}
+
+// Sync history and device activity log.
+model DeviceLog {
+  id            Int      @id @default(autoincrement())
+  deviceId      Int?
+  device        Device?  @relation(fields: [deviceId], references: [id], onDelete: SetNull)
+  action        String
+  success       Boolean
+  message       String?
+  records       Int?
+  automatic     Boolean  @default(false)
+  triggeredById Int?
+  triggeredBy   User?    @relation(fields: [triggeredById], references: [id], onDelete: SetNull)
+  createdAt     DateTime @default(now())
+
+  @@index([deviceId, createdAt])
   @@index([action])
 }

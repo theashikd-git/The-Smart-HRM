@@ -32,10 +32,31 @@ Per module, tasks are grouped Database → Backend → Frontend → Roles. Tasks
 - [x] Remove Docker from plan.md, task.md, tracker.md wording and AGENTS.md (rule: no Docker)
 - [x] Write README: create database, set up .env, run backend, run frontend, seed demo users
 
+## Module 3 — Devices (owner request, 2026-11-28, built before Org Structure/Employees)
+**Database**
+- [x] `Device`, `DevicePunch` (no duplicate punches), `DeviceLog` (sync history / activity); migration `20261128120000_devices`
+
+**Backend**
+- [x] `ZktecoClient` interface; mock driver (default) and node-zklib real driver; `DEVICE_MODE=mock|real`
+- [x] Per-device command queue; device failures return `success: false` and never break the API
+- [x] Add / edit / remove device, status, test connection + device info, sync time, restart
+- [x] Sync from Device (pull punches, linked to employees by Employee ID); automatic pull timer and heartbeat
+- [x] Push one employee, bulk sync all, delete from device, clear fingerprint templates
+- [x] Sync history, recent punches, audit log entries (`DEVICE_*`)
+- [x] e2e device checks (32) in mock mode
+- [ ] Verify the real driver on a physical uFace 800 Plus
+
+**Frontend**
+- [x] Portal layout fixed: sidebar + top bar aligned, mobile menu
+- [x] Devices screen: list with status, add/edit form, actions, employees on device, punches, sync history
+
+**Roles**
+- [x] HR/Admin manage devices; removal Admin only; Director read-only; others no access (enforced in backend)
+
 ## Later modules (build order, tasks TBD until each starts)
 - [ ] 1. Org Structure (Departments, Designations, Shifts)
 - [ ] 2. Employees
-- [ ] 3. Devices (mock `ZktecoClient`, command queue, real driver)
+- [x] 3. Devices (built early on owner request, 2026-11-28; see below)
 - [ ] 4. Government Holidays
 - [ ] 5. Attendance
 - [ ] 6. Leave Management
