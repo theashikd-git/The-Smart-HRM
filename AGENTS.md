@@ -1,4 +1,4 @@
-# AGENTS.md — Smart HRM
+# AGENTS.md  Smart HRM
 
 Guidance for AI agents and contributors working in this repository.
 
