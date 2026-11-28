@@ -1,7 +1,38 @@
+# Dependencies
 node_modules/
+
+# Build outputs
 dist/
 .next/
+out/
+build/
+
+# Environment variables and secrets
 .env
+.env.*
+!.env.example
+!.env.local.example
+
+# Logs
 *.log
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+
+# Bundles
 *.bundle
+
+# TypeScript
 *.tsbuildinfo
+
+# Coverage
+coverage/
+
+# Operating system
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/*
+!.vscode/extensions.json
+.idea/
