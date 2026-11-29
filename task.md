@@ -37,7 +37,7 @@ Per module, tasks are grouped Database → Backend → Frontend → Roles. Tasks
 - [x] `Device`, `DevicePunch` (no duplicate punches), `DeviceLog` (sync history / activity); migration `20261128120000_devices`
 
 **Backend**
-- [x] `ZktecoClient` interface; mock driver (default) and node-zklib real driver; `DEVICE_MODE=mock|real`
+- [x] `ZktecoClient` interface; real ZKTeco TCP driver (default, comm key, clear errors) and mock driver (opt-in); `DEVICE_MODE=real|mock`
 - [x] Per-device command queue; device failures return `success: false` and never break the API
 - [x] Add / edit / remove device, status, test connection + device info, sync time, restart
 - [x] Sync from Device (pull punches, linked to employees by Employee ID); automatic pull timer and heartbeat

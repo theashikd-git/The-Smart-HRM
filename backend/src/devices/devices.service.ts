@@ -14,8 +14,8 @@ import { AppEvents } from '../events/app-events';
 import { AuthUser } from '../common/current-user.decorator';
 import { DeviceQueue } from './device-queue';
 import { CreateDeviceDto, UpdateDeviceDto } from './dto';
-import { DeviceTarget, ZKTECO_CLIENT, ZktecoClient } from './zkteco/zkteco-client';
-import { errMessage } from './zkteco/node-zklib.client';
+import { DeviceTarget, DeviceUserInput, ZKTECO_CLIENT, ZktecoClient, normalizeDeviceUserId } from './zkteco/zkteco-client';
+import { DeviceError, errMessage } from './zkteco/zk-protocol';
 
 export interface DeviceActionResult {
   success: boolean;
@@ -58,6 +58,8 @@ export class DevicesService implements OnApplicationBootstrap, OnModuleDestroy {
   settings() {
     return {
       mode: this.client.mode,
+      timeoutMs: Number(process.env.DEVICE_TIMEOUT_MS) || 10000,
+      commKeySet: Number(process.env.DEVICE_COMM_KEY) > 0,
       autoSyncMinutes: minutes('DEVICE_AUTO_SYNC_MINUTES', 15),
       heartbeatSeconds: minutes('DEVICE_HEARTBEAT_SECONDS', 60),
     };
@@ -98,7 +100,7 @@ export class DevicesService implements OnApplicationBootstrap, OnModuleDestroy {
     for (const d of await this.activeDevices()) {
       if (this.queue.isBusy(d.id)) continue; // a command is talking to it right now
       this.queue
-        .run(d.id, () => this.client.getInfo(this.target(d)))
+        .run(d.id, () => this.client.ping(this.target(d)))
         .then(() => this.markOnline(d.id))
         .catch((e) => this.markOffline(d.id, e));
     }
@@ -190,9 +192,16 @@ export class DevicesService implements OnApplicationBootstrap, OnModuleDestroy {
       .catch(() => undefined);
   }
 
+  /** Connection failures mark the device offline; a refused command on a reachable device only records the error. */
   private async markOffline(id: number, e: unknown) {
+    const offline = !(e instanceof DeviceError) || e.isConnection;
     await this.prisma.device
-      .update({ where: { id }, data: { status: DeviceStatus.OFFLINE, lastError: errMessage(e).slice(0, 500) } })
+      .update({
+        where: { id },
+        data: offline
+          ? { status: DeviceStatus.OFFLINE, lastError: errMessage(e).slice(0, 500) }
+          : { status: DeviceStatus.ONLINE, lastSeenAt: new Date(), lastError: errMessage(e).slice(0, 500) },
+      })
       .catch(() => undefined);
   }
 
@@ -246,8 +255,14 @@ export class DevicesService implements OnApplicationBootstrap, OnModuleDestroy {
   testConnection(id: number, actor: Actor) {
     return this.perform(id, 'TEST_CONNECTION', actor, async (d) => {
       const info = await this.client.getInfo(this.target(d));
+      const what = [info.deviceModel, info.serialNumber && `serial ${info.serialNumber}`].filter(Boolean).join(', ');
+      const counts = [info.userCount != null && `${info.userCount} users`, info.logCount != null && `${info.logCount} punches stored`].filter(Boolean).join(', ');
+      const drift = info.deviceTime ? Math.round((new Date(info.deviceTime).getTime() - Date.now()) / 60000) : 0;
       return {
-        message: `Connected to ${d.ipAddress}:${d.port}`,
+        message:
+          `Connected to ${d.ipAddress}:${d.port}` + (what ? ` (${what})` : '') + (counts ? `. ${counts}.` : '.') +
+          (Math.abs(drift) >= 2 ? ` The device clock is ${Math.abs(drift)} min ${drift > 0 ? 'ahead' : 'behind'}; use Sync time.` : '') +
+          (this.client.mode === 'mock' ? ' (TEST terminal, mock mode)' : ''),
         data: info,
         update: {
           serialNumber: info.serialNumber ?? undefined,
@@ -275,31 +290,62 @@ export class DevicesService implements OnApplicationBootstrap, OnModuleDestroy {
     });
   }
 
+  /**
+   * Device user ID -> HRM user id. The employee's Device User ID wins, then the
+   * Employee ID. Leading zeros are ignored, so "1" on the device matches "001".
+   */
+  private async userIdMap() {
+    const map = new Map<string, number>();
+    const users = await this.prisma.user.findMany({ where: { employeeId: { not: null } }, select: { id: true, employeeId: true } });
+    users.forEach((u) => map.set(normalizeDeviceUserId(u.employeeId), u.id));
+    const emps = await this.prisma.employee.findMany({ select: { userId: true, deviceUserId: true } });
+    emps.forEach((e) => e.deviceUserId && map.set(normalizeDeviceUserId(e.deviceUserId), e.userId));
+    return map;
+  }
+
   /** Sync from Device: pull punch logs. Re-syncing never stores a punch twice. */
   syncPunches(id: number, actor: Actor) {
     return this.perform(id, 'SYNC_PUNCHES', actor, async (d) => {
       const punches = await this.client.getPunches(this.target(d));
-      const ids = [...new Set(punches.map((p) => p.deviceUserId))];
-      // device user ID -> person: the employee's Device User ID, else their Employee ID
-      const byEmpId = new Map<string, number>();
-      const users = await this.prisma.user.findMany({ where: { employeeId: { in: ids } }, select: { id: true, employeeId: true } });
-      users.forEach((u) => byEmpId.set(u.employeeId!, u.id));
-      const emps = await this.prisma.employee.findMany({ where: { deviceUserId: { in: ids } }, select: { userId: true, deviceUserId: true } });
-      emps.forEach((e) => byEmpId.set(e.deviceUserId, e.userId));
-      const rows = punches
-        .filter((p) => p.deviceUserId && !Number.isNaN(p.punchTime.getTime()))
-        .map((p) => ({ deviceId: d.id, deviceUserId: p.deviceUserId, userId: byEmpId.get(p.deviceUserId) ?? null, punchTime: p.punchTime }));
+      const map = await this.userIdMap();
+      const source = this.client.mode === 'mock' ? 'MOCK' : 'DEVICE';
+      const seen = new Set<string>();
+      const rows: { deviceId: number; deviceUserId: string; userId: number | null; punchTime: Date; source: string }[] = [];
+      for (const p of punches) {
+        const deviceUserId = String(p.deviceUserId ?? '').trim();
+        if (!deviceUserId || Number.isNaN(p.punchTime.getTime())) continue;
+        const key = `${deviceUserId}|${p.punchTime.getTime()}`;
+        if (seen.has(key)) continue; // the same punch twice in one read
+        seen.add(key);
+        rows.push({ deviceId: d.id, deviceUserId, userId: map.get(normalizeDeviceUserId(deviceUserId)) ?? null, punchTime: p.punchTime, source });
+      }
       let created = 0;
       for (let i = 0; i < rows.length; i += 1000) {
         const r = await this.prisma.devicePunch.createMany({ data: rows.slice(i, i + 1000), skipDuplicates: true });
         created += r.count;
       }
+      // punches stored earlier for a device user ID that now matches an employee get linked
+      const relinked: { userId: number; punchTime: Date }[] = [];
+      const orphanIds = await this.prisma.devicePunch.findMany({ where: { deviceId: d.id, userId: null }, distinct: ['deviceUserId'], select: { deviceUserId: true } });
+      for (const o of orphanIds) {
+        const userId = map.get(normalizeDeviceUserId(o.deviceUserId));
+        if (!userId) continue;
+        const items = await this.prisma.devicePunch.findMany({ where: { deviceId: d.id, userId: null, deviceUserId: o.deviceUserId }, select: { punchTime: true } });
+        await this.prisma.devicePunch.updateMany({ where: { deviceId: d.id, userId: null, deviceUserId: o.deviceUserId }, data: { userId } });
+        items.forEach((x) => relinked.push({ userId, punchTime: x.punchTime }));
+      }
       // attendance re-processes the affected days in the background
-      if (created) this.events.emit('punches.added', { punches: rows });
-      const unknown = ids.filter((x) => !byEmpId.has(x)).length;
+      if (created || relinked.length) this.events.emit('punches.added', { punches: [...rows, ...relinked] });
+      const unknownIds = [...new Set(rows.filter((r) => r.userId === null).map((r) => r.deviceUserId))];
+      const times = rows.map((r) => r.punchTime.getTime());
+      const range = times.length ? ` Punches on the device run from ${new Date(Math.min(...times)).toLocaleDateString()} to ${new Date(Math.max(...times)).toLocaleDateString()}.` : '';
       return {
-        message: `Read ${punches.length} punches from the device, ${created} new.` + (unknown ? ` ${unknown} device user ID(s) do not match any employee.` : ''),
+        message:
+          `Read ${rows.length} punches from the device, ${created} new.` + range +
+          (relinked.length ? ` ${relinked.length} earlier punch(es) are now linked to employees.` : '') +
+          (unknownIds.length ? ` Device user ID(s) with no matching employee: ${unknownIds.slice(0, 10).join(', ')}${unknownIds.length > 10 ? ` and ${unknownIds.length - 10} more` : ''}. Set these as the employee's Device User ID to link them.` : ''),
         records: created,
+        data: { read: rows.length, created, relinked: relinked.length, unknownIds },
         update: { lastSyncAt: new Date(), logCount: punches.length },
       };
     });
@@ -317,12 +363,11 @@ export class DevicesService implements OnApplicationBootstrap, OnModuleDestroy {
     return rows.map((e) => ({ id: e.user.id, name: e.user.name, employeeId: e.user.employeeId, role: e.user.role, deviceUserId: e.deviceUserId }));
   }
 
-  /** What the device stores for one person. uid (slot) is our user id. */
-  private toDeviceUser(u: { id: number; name: string; employeeId: string | null; employee: { deviceUserId: string; rfidCard: string | null } | null }) {
+  /** What the device stores for one person. The driver picks the slot by User ID. */
+  private toDeviceUser(u: { id: number; name: string; employeeId: string | null; employee: { deviceUserId: string; rfidCard: string | null } | null }): DeviceUserInput {
     const card = Number(u.employee?.rfidCard ?? 0);
     return {
-      uid: u.id,
-      userId: u.employee?.deviceUserId ?? u.employeeId!,
+      userId: u.employee?.deviceUserId || u.employeeId!,
       name: u.name,
       cardNo: Number.isSafeInteger(card) && card > 0 && card <= 0xffffffff ? card : 0,
     };
@@ -333,18 +378,21 @@ export class DevicesService implements OnApplicationBootstrap, OnModuleDestroy {
    * active device (or remove a resigned one). Runs in the background; a
    * device failure is written to that device's log and never blocks the caller.
    */
-  syncEmployeeToDevices(userId: number, remove = false) {
+  syncEmployeeToDevices(userId: number, remove = false, previousDeviceUserId?: string) {
     void (async () => {
       const devices = await this.activeDevices();
       if (!devices.length) return;
       const u = await this.prisma.user.findUnique({ where: { id: userId }, include: { employee: true } });
       if (!u || (!u.employeeId && !u.employee)) return;
-      const du = this.toDeviceUser(u);
+      const du = { ...this.toDeviceUser(u), previousUserId: previousDeviceUserId };
       for (const d of devices) {
         await this.perform(d.id, remove ? 'DELETE_USER' : 'PUSH_USER', { automatic: true }, async (dev) => {
-          if (remove) await this.client.deleteUser(this.target(dev), du.uid);
-          else await this.client.setUser(this.target(dev), du);
-          return { message: `${u.name} (${du.userId}) ${remove ? 'removed from' : 'sent to'} the device automatically.`, records: 1 };
+          if (remove) {
+            const found = await this.client.deleteUser(this.target(dev), du.userId);
+            return { message: found ? `${u.name} (${du.userId}) removed from the device automatically.` : `${u.name} (${du.userId}) was not on the device.`, records: found ? 1 : 0 };
+          }
+          const r = await this.client.upsertUsers(this.target(dev), [du]);
+          return { message: `${u.name} (${du.userId}) ${r.created ? 'added to' : 'updated on'} the device automatically.`, records: 1 };
         }).catch((e) => this.logger.error(`Automatic employee sync failed: ${errMessage(e)}`));
       }
     })().catch((e) => this.logger.error(`Automatic employee sync failed: ${errMessage(e)}`));
@@ -366,7 +414,6 @@ export class DevicesService implements OnApplicationBootstrap, OnModuleDestroy {
   private async enrollable(userId: number) {
     const u = await this.prisma.user.findUnique({ where: { id: userId }, include: { employee: true } });
     if (!u || !u.employeeId) throw new NotFoundException('Employee not found, or has no Employee ID');
-    if (u.id > 65535) throw new ConflictException('Employee number is too large for the device');
     return u;
   }
 
@@ -374,36 +421,40 @@ export class DevicesService implements OnApplicationBootstrap, OnModuleDestroy {
     const u = await this.enrollable(userId);
     return this.perform(id, 'PUSH_USER', actor, async (d) => {
       const du = this.toDeviceUser(u);
-      await this.client.setUser(this.target(d), du);
-      return { message: `${u.name} (device user ID ${du.userId}) sent to the device. Enroll the fingerprint or face on the terminal.`, records: 1 };
+      const r = await this.client.upsertUsers(this.target(d), [du]);
+      return {
+        message: r.created
+          ? `${u.name} (device user ID ${du.userId}) added to the device. Enroll the fingerprint or face on the terminal.`
+          : `${u.name} (device user ID ${du.userId}) updated on the device; existing fingerprints and face are kept.`,
+        records: 1,
+      };
     });
   }
 
   pushAllUsers(id: number, actor: Actor) {
     return this.perform(id, 'PUSH_ALL_USERS', actor, async (d) => {
       const users = await this.prisma.user.findMany({
-        where: { employeeId: { not: null }, isActive: true, id: { lte: 65535 }, OR: [{ employee: null }, { employee: { status: 'ACTIVE' } }] },
+        where: { employeeId: { not: null }, isActive: true, OR: [{ employee: null }, { employee: { status: 'ACTIVE' } }] },
         include: { employee: true },
       });
-      for (const u of users) {
-        await this.client.setUser(this.target(d), this.toDeviceUser(u));
-      }
-      return { message: `${users.length} employee(s) sent to the device.`, records: users.length };
+      const r = await this.client.upsertUsers(this.target(d), users.map((u) => this.toDeviceUser(u)));
+      return { message: `${users.length} employee(s) sent to the device: ${r.created} added, ${r.updated} updated (existing fingerprints and faces kept).`, records: users.length };
     });
   }
 
   async deleteUser(id: number, userId: number, actor: Actor) {
     const u = await this.enrollable(userId);
     return this.perform(id, 'DELETE_USER', actor, async (d) => {
-      await this.client.deleteUser(this.target(d), u.id);
-      return { message: `${u.name} (${u.employeeId}) removed from the device.`, records: 1 };
+      const did = this.toDeviceUser(u).userId;
+      const found = await this.client.deleteUser(this.target(d), did);
+      return { message: found ? `${u.name} (device user ID ${did}) removed from the device.` : `${u.name} (device user ID ${did}) was not on the device.`, records: found ? 1 : 0 };
     });
   }
 
   async clearTemplates(id: number, userId: number, actor: Actor) {
     const u = await this.enrollable(userId);
     return this.perform(id, 'CLEAR_TEMPLATES', actor, async (d) => {
-      await this.client.clearTemplates(this.target(d), u.id);
+      await this.client.clearTemplates(this.target(d), this.toDeviceUser(u).userId);
       return { message: `Fingerprint templates cleared for ${u.name} (${u.employeeId}).` };
     });
   }

@@ -6,14 +6,14 @@ Guidance for AI agents and contributors working in this repository.
 Smart HRM: hospital HR system (employees, shifts, duty roster, biometric attendance, leave). Source of truth for requirements: the Smart HRM Project Proposal (see `plan.md`). Use only facts from it; mark anything unknown as TBD.
 
 ## Stack
-Next.js 14 + TypeScript + Tailwind + React Query + Zustand + Recharts (frontend); NestJS + Prisma + class-validator + JWT (backend); PostgreSQL; ZKTeco via node-zklib behind a `ZktecoClient` interface.
+Next.js 14 + TypeScript + Tailwind + React Query + Zustand + Recharts (frontend); NestJS + Prisma + class-validator + JWT (backend); PostgreSQL; ZKTeco via our own TCP protocol driver (`backend/src/devices/zkteco/zk-protocol.ts`) behind a `ZktecoClient` interface.
 
 ## Rules
 - **No Docker.** Do not add docker-compose.yml, Dockerfiles or .dockerignore files, and do not mention Docker in code or docs. The project runs with only Node.js and PostgreSQL installed locally.
 - Enforce role-based access in the backend, never only in the UI.
 - Roles: Employee, Supervisor, Manager, HR/Admin, Director (read-only, hospital-wide).
 - A Supervisor must not view or act on a Manager's data. Leave on behalf only within the actor's own department.
-- All device calls go through `ZktecoClient`; default to the mock driver; switch via one env var. Queue device commands.
+- All device calls go through `ZktecoClient`; the real ZKTeco TCP driver is the default (`DEVICE_MODE=real`); the mock driver is an explicit opt-in (`DEVICE_MODE=mock`) for demos and tests. Queue device commands.
 - Device or sync failure must never break the rest of the system.
 - Log security-relevant and data-changing actions to the audit log.
 - Build one module at a time in the order in `task.md`; within a module: Database → Backend → Frontend → Roles.

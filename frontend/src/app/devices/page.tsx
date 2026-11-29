@@ -13,6 +13,8 @@ import {
   DeviceUser,
   EnrollableUser,
   fmtDate,
+  hasMockInfo,
+  normDeviceId,
   PunchRow,
 } from '@/lib/devices';
 
@@ -82,6 +84,13 @@ export default function DevicesPage() {
         </div>
       </div>
 
+      {settings.data?.mode === 'mock' && (
+        <div className="rounded-md bg-amber-50 px-4 py-3 text-sm text-amber-900 ring-1 ring-amber-200">
+          <strong>Mock mode is on.</strong> The API is using a built-in TEST terminal, so nothing on this page comes from real hardware and synced punches are invented.
+          To use your real devices, remove <code className="font-mono">DEVICE_MODE=mock</code> from <code className="font-mono">backend/.env</code> (or set it to <code className="font-mono">real</code>) and restart the backend.
+        </div>
+      )}
+
       {notice && <NoticeBar notice={notice} onClose={() => setNotice(null)} />}
 
       {devices.isError ? (
@@ -96,7 +105,7 @@ export default function DevicesPage() {
         />
       ) : (
         <>
-          <DeviceList devices={deviceList} selectedId={selectedId} onSelect={setSelectedId} />
+          <DeviceList devices={deviceList} selectedId={selectedId} onSelect={setSelectedId} mode={settings.data?.mode} />
           {selected && (
             <DeviceDetail
               key={selected.id}
@@ -136,9 +145,9 @@ function ModeBadge({ settings }: { settings: DeviceSettings }) {
   return (
     <span
       className={`rounded-full px-3 py-1 text-xs font-medium ${mock ? 'bg-amber-50 text-amber-800 ring-1 ring-amber-200' : 'bg-brand-50 text-brand-700 ring-1 ring-brand-100'}`}
-      title={`Automatic pull every ${settings.autoSyncMinutes || 'off'} min, heartbeat every ${settings.heartbeatSeconds || 'off'} s`}
+      title={`${mock ? 'DEVICE_MODE=mock: test terminal, no hardware.' : 'Talking to real ZKTeco terminals over the network.'} Automatic pull every ${settings.autoSyncMinutes || 'off'} min, status check every ${settings.heartbeatSeconds || 'off'} s${settings.commKeySet ? ', comm key set' : ''}.`}
     >
-      {mock ? 'Mock mode (no hardware)' : 'Real device mode'}
+      {mock ? 'Mock mode: test data, no hardware' : 'Real hardware'}
     </span>
   );
 }
@@ -184,7 +193,16 @@ function EmptyState({ title, text, action }: { title: string; text: string; acti
   );
 }
 
-function DeviceList({ devices, selectedId, onSelect }: { devices: Device[]; selectedId: number | null; onSelect: (id: number) => void }) {
+function SourceTag({ mode }: { mode?: 'mock' | 'real' }) {
+  if (!mode) return null;
+  return mode === 'mock' ? (
+    <span className="ml-2 rounded bg-amber-100 px-1.5 py-0.5 align-middle text-[11px] font-medium text-amber-800">Mock</span>
+  ) : (
+    <span className="ml-2 rounded bg-brand-50 px-1.5 py-0.5 align-middle text-[11px] font-medium text-brand-700">Real</span>
+  );
+}
+
+function DeviceList({ devices, selectedId, onSelect, mode }: { devices: Device[]; selectedId: number | null; onSelect: (id: number) => void; mode?: 'mock' | 'real' }) {
   return (
     <div className="overflow-hidden rounded-lg border bg-white">
       <table className="w-full text-left text-sm">
@@ -205,7 +223,10 @@ function DeviceList({ devices, selectedId, onSelect }: { devices: Device[]; sele
               aria-selected={d.id === selectedId}
             >
               <td className="px-4 py-3">
-                <div className="font-medium text-slate-900">{d.name}</div>
+                <div className="font-medium text-slate-900">
+                  {d.name}
+                  <SourceTag mode={mode} />
+                </div>
                 <div className="text-xs text-slate-500">
                   {d.location || 'No location'}
                   {!d.isActive && ' · paused'}
@@ -316,8 +337,16 @@ function DeviceDetail(props: {
         )}
       </div>
 
-      {d.status === 'OFFLINE' && d.lastError && (
-        <div className="border-b bg-red-50 px-5 py-2.5 text-sm text-red-800">Last error: {d.lastError}</div>
+      {d.lastError && (
+        <div className="border-b bg-red-50 px-5 py-2.5 text-sm text-red-800">
+          {d.status === 'OFFLINE' ? 'Cannot reach the device: ' : 'Last error: '}
+          {d.lastError}
+        </div>
+      )}
+      {hasMockInfo(d) && (
+        <div className="border-b bg-amber-50 px-5 py-2.5 text-sm text-amber-900">
+          The model and serial below were saved in mock mode. Press Test connection to read them from the real device.
+        </div>
       )}
 
       <dl className="grid grid-cols-2 gap-x-6 gap-y-4 border-b p-5 text-sm md:grid-cols-4">
@@ -383,7 +412,7 @@ function EmployeesTab({
     queryKey: ['device-users', device.id],
     queryFn: () => api<ActionResult<DeviceUser[]>>(`/devices/${device.id}/users`, { token }),
   });
-  const enrolled = new Set((Array.isArray(onDevice.data?.data) ? onDevice.data!.data! : []).map((u) => u.userId));
+  const enrolled = new Set((Array.isArray(onDevice.data?.data) ? onDevice.data!.data! : []).map((u) => normDeviceId(u.userId)));
   // reading the device also refreshes its online/offline status
   useEffect(() => {
     if (onDevice.dataUpdatedAt) onRead();
@@ -416,7 +445,7 @@ function EmployeesTab({
             </thead>
             <tbody className="divide-y">
               {(Array.isArray(users.data) ? users.data : []).map((u) => {
-                const on = enrolled.has(u.deviceUserId ?? u.employeeId);
+                const on = enrolled.has(normDeviceId(u.deviceUserId ?? u.employeeId));
                 return (
                   <tr key={u.id}>
                     <td className="px-4 py-2.5 font-medium">{u.name}</td>
@@ -582,6 +611,9 @@ function DeviceForm({
               <input required type="number" min={1} max={65535} value={port} onChange={(e) => setPort(e.target.value)} className={`${input} font-mono`} />
             </label>
           </div>
+          <p className="-mt-2 text-xs text-slate-500">
+            On the terminal: Menu &gt; COMM &gt; Ethernet shows the IP address; the port (PC connection) is usually 4370. This computer must be on the same network.
+          </p>
           <label className="block font-medium">
             Location (optional)
             <input maxLength={100} value={location} onChange={(e) => setLocation(e.target.value)} placeholder="e.g. Ground floor, OPD" className={input} />

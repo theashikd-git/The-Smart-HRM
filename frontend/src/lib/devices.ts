@@ -20,6 +20,8 @@ export interface Device {
 
 export interface DeviceSettings {
   mode: 'mock' | 'real';
+  timeoutMs?: number;
+  commKeySet?: boolean;
   autoSyncMinutes: number;
   heartbeatSeconds: number;
 }
@@ -79,3 +81,13 @@ export const ACTION_LABELS: Record<string, string> = {
 export function fmtDate(v: string | null) {
   return v ? new Date(v).toLocaleString() : 'Never';
 }
+
+/** "001" in HRM and "1" typed on the terminal are the same person. */
+export const normDeviceId = (id: string | null | undefined) => {
+  const s = String(id ?? '').trim();
+  return /^\d+$/.test(s) ? s.replace(/^0+(?=\d)/, '') : s;
+};
+
+/** Model/serial saved while the API ran in mock mode. */
+export const hasMockInfo = (d: { deviceModel: string | null; serialNumber: string | null }) =>
+  /mock/i.test(d.deviceModel ?? '') || /^MOCK-/.test(d.serialNumber ?? '');

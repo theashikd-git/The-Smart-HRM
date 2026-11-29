@@ -270,8 +270,8 @@ export class EmployeesService {
     ]);
     await this.audit.log({ userId: actor.id, action: 'EMPLOYEE_UPDATED', entity: 'Employee', ip, details: { id, changes } as Prisma.InputJsonValue });
     if (after.status === 'ACTIVE' && (changes.name || changes.deviceUserId || changes.rfidCard)) {
-      if (changes.deviceUserId) this.devices.syncEmployeeToDevices(after.userId, true);
-      this.devices.syncEmployeeToDevices(after.userId);
+      // a changed Device User ID keeps the same device slot, so enrolled fingerprints and face stay
+      this.devices.syncEmployeeToDevices(after.userId, false, changes.deviceUserId ? before.deviceUserId : undefined);
     }
     return this.shape(after, actor);
   }

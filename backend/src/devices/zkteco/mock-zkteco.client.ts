@@ -2,8 +2,12 @@ import {
   DeviceInfo,
   DevicePunchRecord,
   DeviceTarget,
+  DeviceUserInput,
   DeviceUserRecord,
+  UpsertResult,
   ZktecoClient,
+  findDeviceUser,
+  planUpserts,
 } from './zkteco-client';
 
 interface MockTerminal {
@@ -16,7 +20,8 @@ interface MockTerminal {
 const OFFLINE_PREFIX = '192.0.2.'; // TEST-NET-1: always "offline" in mock mode
 
 /**
- * In-memory terminal used until real hardware is available. Each terminal is
+ * In-memory TEST terminal. Only used when DEVICE_MODE=mock is set on purpose;
+ * it never talks to real hardware and its punches are invented. Each terminal is
  * keyed by ip:port and keeps its users and punch log for as long as the API
  * runs. Enrolled users "punch" a few times between pulls so Sync from Device
  * has something to bring in. Any IP starting with 192.0.2. behaves as an
@@ -63,7 +68,7 @@ export class MockZktecoClient implements ZktecoClient {
     const term = await this.terminal(t);
     return {
       serialNumber: `MOCK-${t.ip.split('.').join('')}-${t.port}`,
-      deviceModel: 'uFace 800 Plus (mock)',
+      deviceModel: 'Test terminal (mock, no hardware)',
       firmware: 'Ver 6.60 (mock)',
       userCount: term.users.size,
       logCount: term.punches.length,
@@ -80,17 +85,28 @@ export class MockZktecoClient implements ZktecoClient {
     return [...(await this.terminal(t)).users.values()].sort((a, b) => a.uid - b.uid);
   }
 
-  async setUser(t: DeviceTarget, user: DeviceUserRecord) {
-    (await this.terminal(t)).users.set(user.uid, { ...user });
+  async ping(t: DeviceTarget) {
+    await this.terminal(t);
   }
 
-  async deleteUser(t: DeviceTarget, uid: number) {
-    (await this.terminal(t)).users.delete(uid);
-  }
-
-  async clearTemplates(t: DeviceTarget, uid: number) {
+  async upsertUsers(t: DeviceTarget, users: DeviceUserInput[]): Promise<UpsertResult> {
     const term = await this.terminal(t);
-    if (!term.users.has(uid)) throw new Error(`User slot ${uid} is not on the device`);
+    const plan = planUpserts([...term.users.values()], users);
+    plan.writes.forEach((u) => term.users.set(u.uid, { ...u }));
+    return { created: plan.created, updated: plan.updated };
+  }
+
+  async deleteUser(t: DeviceTarget, userId: string) {
+    const term = await this.terminal(t);
+    const u = findDeviceUser([...term.users.values()], userId);
+    if (!u) return false;
+    term.users.delete(u.uid);
+    return true;
+  }
+
+  async clearTemplates(t: DeviceTarget, userId: string) {
+    const term = await this.terminal(t);
+    if (!findDeviceUser([...term.users.values()], userId)) throw new Error(`User ID ${userId} is not on the device`);
   }
 
   async setTime(t: DeviceTarget, _time: Date) {

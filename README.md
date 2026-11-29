@@ -89,9 +89,17 @@ Managers and Supervisors see their own department under **My Team** (a Superviso
 ## Biometric device (fingerprint)
 Sign in as HR or Admin and open **Devices** in the menu. Add a device with its IP address and port (ZKTeco default 4370), then use **Test connection**, **Send all employees** and **Sync from device**. Director can view devices read-only; only Admin can remove a device.
 
-The backend runs in **mock mode** by default, so everything works without hardware. In mock mode any IP starting with `192.0.2.` acts as an offline device, so you can see how errors look.
+The backend talks to the **real devices** by default (`DEVICE_MODE=real`).
 
-To use the real uFace 800 Plus: connect it to the same network as the server, give it a fixed IP, then in `backend/.env` set `DEVICE_MODE=real` and restart the backend. The real driver is written but not yet tested on a physical device.
+Connecting the uFace 800 Plus:
+1. Plug the terminal into the same network as the server PC and give it a fixed IP (on the terminal: Menu > COMM > Ethernet). Leave the port at 4370.
+2. If a Comm Key (connection password) is set on the terminal, put the same number in `DEVICE_COMM_KEY` in `backend/.env`. 0 means none.
+3. Check the link without the app, from `backend`: `npm run device:probe -- 192.168.1.201` (use the terminal's IP). It prints the model, serial, users and latest punches, and changes nothing on the device.
+4. In **Devices**, add the device with that IP and port 4370, press **Test connection**, then **Sync from device**.
+
+Punches are linked to employees by Device User ID (else Employee ID); leading zeros are ignored, so user `1` typed on the terminal is employee `001`. Unmatched IDs are listed in the sync message: set them as the employee's Device User ID and the next sync links the earlier punches too. Syncing again never stores a punch twice. **Send all employees** reuses the existing slot of anyone already on the terminal, so enrolled fingerprints, faces and device admin rights are kept.
+
+`DEVICE_MODE=mock` switches to a built-in TEST terminal with invented punches (any IP starting with `192.0.2.` acts offline). Use it only for demos; the Devices page shows a clear "Mock mode" banner while it is on. The automated tests use it, plus a simulated ZKTeco terminal for the real driver.
 
 ## After pulling new code
 From `backend`: stop `npm run start:dev`, then run `npm install`, `npx prisma migrate deploy` and `npm run start:dev`. Use `migrate deploy`, not `migrate dev`: it never resets the database and does not need the CREATEDB permission. If a command ever offers to reset the database, answer **no**.
@@ -99,7 +107,7 @@ From `backend`: stop `npm run start:dev`, then run `npm install`, `npx prisma mi
 From `frontend`: stop `npm run dev`, run `npm install`, then `npm run dev`. If the screen looks stale, delete the `frontend/.next` folder once and start again.
 
 ## Tests
-With the database seeded, from `backend`: `npm run test:e2e`. It runs the login checks (every role, wrong passwords, role separation, change password, audit log) and the device checks (add/edit/remove, roles, test connection, push employees, sync punches without duplicates, offline device, audit log), plus organization, shift and employee checks (roles, temporary password, resign). Devices run in mock mode. It restores the demo password and removes its own test data afterwards.
+With the database seeded, from `backend`: `npm run test:e2e`. It runs the login checks (every role, wrong passwords, role separation, change password, audit log) and the device checks (add/edit/remove, roles, test connection, push employees, sync punches without duplicates, offline device, audit log), plus organization, shift and employee checks (roles, temporary password, resign). Devices run against the mock driver and a simulated ZKTeco terminal on localhost. It restores the demo password and removes its own test data afterwards.
 
 ## Project documents
 `plan.md` (scope and plan), `task.md` (tasks per module), `tracker.md` (progress log), `AGENTS.md` (rules for contributors and AI agents), `AI_WORKFLOW.md`.
