@@ -120,6 +120,16 @@ Per module, tasks are grouped Database → Backend → Frontend → Roles. Tasks
 - [x] e2e checks (42)
 - [ ] Employee notifications on duty changes (with Notifications, 3.12)
 
+## Module 8: Dashboard (2026-11-30)
+- [x] Backend `/dashboard/overview` (HR/Admin/Director hospital-wide, Manager/Supervisor own department), `/dashboard/analytics` (HR/Admin/Director), `/dashboard/me` (everyone); all limited by the same employee scope as the rest of the system
+- [x] HR/Admin dashboard: quick actions, today tiles, devices online, late and on leave today, 7-day trend, today's split, departments today, pending approvals, devices, recent activity, workforce insights, latest punches
+- [x] Director dashboard (read-only): coverage by shift, trends, departments, late/absence by department, leave used by department and type, employee growth, headcount by designation, devices, waiting decisions
+- [x] Manager/Supervisor dashboard: team today (absent and late first), pending approvals, my next 7 days, late and on leave, team trend, team leave coming up, team punches, my leave balance
+- [x] Employee dashboard: my day, month tiles, next 7 days, leave balance, recent requests, upcoming holidays
+- [x] Change password kept on every dashboard (folded)
+- [x] e2e checks (21)
+- [ ] Overtime requests (no overtime request flow yet)
+
 ## Later modules (build order, tasks TBD until each starts)
 - [x] 1. Org Structure (Departments, Designations, Shifts), 2026-11-28
 - [x] 2. Employees, 2026-11-28
@@ -128,7 +138,7 @@ Per module, tasks are grouped Database → Backend → Frontend → Roles. Tasks
 - [x] 5. Attendance, 2026-11-28
 - [x] 6. Leave Management, 2026-11-28
 - [x] 7. Duty Roster + approval workflow, 2026-11-28
-- [ ] 8. Dashboard
+- [x] 8. Dashboard, 2026-11-30
 - [ ] 9. Reports & Activity Log
 - [ ] 10. Search, Director oversight, polish
 - [ ] 11. Testing and final README review
