@@ -98,6 +98,7 @@ Connecting the uFace 800 Plus:
 2. If a Comm Key (connection password) is set on the terminal, put the same number in `DEVICE_COMM_KEY` in `backend/.env`. 0 means none.
 3. Check the link without the app, from `backend`: `npm run device:probe -- 192.168.1.201` (use the terminal's IP). It prints the model, serial, users and latest punches, and changes nothing on the device.
 4. In **Devices**, add the device with that IP and port 4370, press **Test connection**, then **Sync from device**.
+5. People already stored on the terminal but not in HRM appear as a count on the device's **Employees** tab. **Import from device** creates them as employees with a login (username and first password = their device user ID, changed at first sign-in) and links their earlier punches. It changes nothing on the device.
 
 Punches are linked to employees by Device User ID (else Employee ID); leading zeros are ignored, so user `1` typed on the terminal is employee `001`. Unmatched IDs are listed in the sync message: set them as the employee's Device User ID and the next sync links the earlier punches too. Syncing again never stores a punch twice. **Send all employees** reuses the existing slot of anyone already on the terminal, so enrolled fingerprints, faces and device admin rights are kept.
 

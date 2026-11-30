@@ -152,6 +152,11 @@ Per module, tasks are grouped Database → Backend → Frontend → Roles. Tasks
 - [x] Add user with Director/Manager/Supervisor/Employee opens Add employee with that role selected
 - [x] Employee form leaves HR/Admin access of a linked employee unchanged
 
+## Change request: device users can sign in (owner report, 2026-11-30)
+- [x] Import from Device: people on the terminal without an HRM employee become employees with a login (Employee ID = device user ID, first password = Employee ID, forced change); earlier punches linked; nothing written to the device; audited (`EMPLOYEES_IMPORTED`)
+- [x] Employee login ignores leading zeros (18 finds 018)
+- [x] Devices → Employees tab shows how many device users are not in HRM, with an Import button
+
 ## Later modules (build order, tasks TBD until each starts)
 - [x] 1. Org Structure (Departments, Designations, Shifts), 2026-11-28
 - [x] 2. Employees, 2026-11-28

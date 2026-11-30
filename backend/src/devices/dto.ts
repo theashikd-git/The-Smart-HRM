@@ -1,5 +1,5 @@
 import { Transform } from 'class-transformer';
-import { IsBoolean, IsInt, IsIP, IsNotEmpty, IsOptional, IsString, Max, MaxLength, Min } from 'class-validator';
+import { ArrayMaxSize, IsArray, IsBoolean, IsInt, IsIP, IsNotEmpty, IsOptional, IsString, Max, MaxLength, Min } from 'class-validator';
 
 const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value);
 
@@ -35,4 +35,9 @@ export class UpdateDeviceDto {
 
   @IsOptional() @IsBoolean()
   isActive?: boolean;
+}
+
+/** Import from Device: leave deviceUserIds out to import everyone not in HRM yet. */
+export class ImportDeviceUsersDto {
+  @IsOptional() @IsArray() @ArrayMaxSize(5000) @IsString({ each: true }) deviceUserIds?: string[];
 }

@@ -18,7 +18,14 @@ export class AuthService {
 
   /** Everyone except HR/Admin logs in with their Employee ID. */
   async loginEmployee(employeeId: string, password: string, ip?: string) {
-    const user = await this.prisma.user.findUnique({ where: { employeeId: employeeId.trim() } });
+    const id = employeeId.trim();
+    let user = await this.prisma.user.findUnique({ where: { employeeId: id } });
+    // leading zeros do not matter: "18" (as typed on the terminal) finds "018"
+    if (!user && /^\d+$/.test(id)) {
+      const bare = id.replace(/^0+(?=\d)/, '');
+      const padded = [...new Set([bare, ...Array.from({ length: 9 - bare.length }, (_, k) => bare.padStart(bare.length + k + 1, '0'))])];
+      user = await this.prisma.user.findFirst({ where: { employeeId: { in: padded } } });
+    }
     return this.finishLogin(user, password, 'employee', employeeId.trim(), ip, (u) =>
       !ADMIN_ROLES.includes(u.role),
     );

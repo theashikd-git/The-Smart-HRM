@@ -43,7 +43,10 @@ Each endpoint only accepts its own kind: an HR/Admin account cannot sign in on t
 - **Director, Manager, Supervisor or Employee**: the dialog has no username or password fields; it opens **Add employee** with that role already selected (`/employees/new?role=DIRECTOR`), because these roles need an employee profile (department, shift, device).
 - Only an Administrator can create Administrator accounts (HR gets 403). Duplicate email gives 409.
 
-### C. Reset password
+### C. Import from device
+`POST /api/devices/:id/users/import` (ADMIN, HR), button **Import N from device** on Devices → Employees tab. Everyone stored on the terminal who is not an employee in HRM yet becomes an employee with a login: Employee ID = the device user ID padded to 3 digits (`18` → `018`), first password = that Employee ID, `mustChangePassword = true`, role Employee, name from the device, hired date = their first punch. Nothing is written to the device (fingerprints and faces stay). Their earlier punches are linked and attendance is worked out again. Optional body `{ deviceUserIds: ["131"] }` imports only those. Device IDs that are not numbers only are skipped. Sign-in ignores leading zeros, so `18` also finds `018`.
+
+### D. Reset password
 - `POST /api/employees/:id/reset-password` (ADMIN, HR) and `POST /api/users/:id/reset-password` (ADMIN, HR; HR cannot reset an Administrator, nobody resets their own) set a random temporary password with `mustChangePassword = true`, shown once.
 - No self-healing is needed: an employee cannot exist without a login (see section 1).
 

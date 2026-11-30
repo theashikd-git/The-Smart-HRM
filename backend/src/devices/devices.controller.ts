@@ -4,7 +4,7 @@ import { Request } from 'express';
 import { Roles } from '../common/roles.decorator';
 import { AuthUser, CurrentUser } from '../common/current-user.decorator';
 import { DevicesService } from './devices.service';
-import { CreateDeviceDto, UpdateDeviceDto } from './dto';
+import { CreateDeviceDto, ImportDeviceUsersDto, UpdateDeviceDto } from './dto';
 
 const MANAGE = [Role.ADMIN, Role.HR];
 const VIEW = [Role.ADMIN, Role.HR, Role.DIRECTOR]; // Director: read-only
@@ -92,6 +92,14 @@ export class DevicesController {
   @Get(':id/users')
   deviceUsers(@Param('id', ParseIntPipe) id: number, @CurrentUser() user: AuthUser, @Req() req: Request) {
     return this.devices.deviceUsers(id, this.actor(user, req));
+  }
+
+  /** Import people stored on the device who are not employees yet (optional body: { deviceUserIds }). */
+  @Roles(...MANAGE)
+  @HttpCode(200)
+  @Post(':id/users/import')
+  importUsers(@Param('id', ParseIntPipe) id: number, @Body() dto: ImportDeviceUsersDto, @CurrentUser() user: AuthUser, @Req() req: Request) {
+    return this.devices.importUsers(id, this.actor(user, req), dto.deviceUserIds);
   }
 
   @Roles(...MANAGE)

@@ -7,11 +7,12 @@ import {
   OnApplicationBootstrap,
   OnModuleDestroy,
 } from '@nestjs/common';
-import { Device, DeviceStatus, Prisma } from '@prisma/client';
+import { Device, DeviceStatus, Prisma, Role } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
 import { AppEvents } from '../events/app-events';
 import { AuthUser } from '../common/current-user.decorator';
+import { initialLogin } from '../common/passwords';
 import { DeviceQueue } from './device-queue';
 import { CreateDeviceDto, UpdateDeviceDto } from './dto';
 import { DeviceTarget, DeviceUserInput, ZKTECO_CLIENT, ZktecoClient, normalizeDeviceUserId } from './zkteco/zkteco-client';
@@ -409,6 +410,75 @@ export class DevicesService implements OnApplicationBootstrap, OnModuleDestroy {
       },
       { record: false },
     );
+  }
+
+  /**
+   * Import from Device: people stored on the terminal who have no employee in
+   * HRM become employees with a login (Employee ID = device user ID, padded to
+   * 3 digits; first password = that Employee ID, changed at first sign-in).
+   * Nothing is written to the device, so fingerprints and faces stay as they
+   * are. Earlier punches of the imported people are linked to them.
+   */
+  importUsers(id: number, actor: Actor, onlyIds?: string[]) {
+    return this.perform(id, 'IMPORT_USERS', actor, async (d) => {
+      const list = await this.client.getUsers(this.target(d));
+      const map = await this.userIdMap();
+      const wanted = onlyIds?.length ? new Set(onlyIds.map(normalizeDeviceUserId)) : null;
+      const taken = new Set(
+        (await this.prisma.user.findMany({ where: { employeeId: { not: null } }, select: { employeeId: true } })).map((u) => u.employeeId!),
+      );
+      const created: { userId: number; deviceUserId: string; employeeId: string; name: string }[] = [];
+      const skipped: string[] = [];
+      for (const du of list) {
+        const raw = String(du.userId ?? '').trim();
+        const key = normalizeDeviceUserId(raw);
+        if (!raw || map.has(key) || (wanted && !wanted.has(key))) continue;
+        if (!/^\d{1,9}$/.test(raw)) { skipped.push(raw); continue; } // Employee IDs are numbers only
+        const employeeId = key.padStart(3, '0');
+        if (taken.has(employeeId)) { skipped.push(raw); continue; }
+        const first = await this.prisma.devicePunch.findFirst({ where: { deviceUserId: raw }, orderBy: { punchTime: 'asc' }, select: { punchTime: true } });
+        const hired = new Date(`${(first?.punchTime ?? new Date()).toISOString().slice(0, 10)}T00:00:00.000Z`);
+        const name = (du.name ?? '').trim().replace(/\s+/g, ' ').slice(0, 100) || `Device user ${raw}`;
+        const login = await initialLogin(employeeId);
+        try {
+          const u = await this.prisma.$transaction(async (tx) => {
+            const user = await tx.user.create({ data: { name, employeeId, role: Role.EMPLOYEE, ...login } });
+            await tx.employee.create({ data: { userId: user.id, deviceUserId: raw, hiredDate: hired } });
+            return user;
+          });
+          taken.add(employeeId);
+          map.set(key, u.id);
+          created.push({ userId: u.id, deviceUserId: raw, employeeId, name });
+        } catch (e) {
+          this.logger.warn(`Import of device user ${raw} skipped: ${errMessage(e)}`);
+          skipped.push(raw);
+        }
+      }
+      // link earlier punches of the imported people and let attendance re-process those days
+      const relinked: { userId: number; punchTime: Date }[] = [];
+      for (const c of created) {
+        const items = await this.prisma.devicePunch.findMany({ where: { userId: null, deviceUserId: c.deviceUserId }, select: { punchTime: true } });
+        await this.prisma.devicePunch.updateMany({ where: { userId: null, deviceUserId: c.deviceUserId }, data: { userId: c.userId } });
+        items.forEach((x) => relinked.push({ userId: c.userId, punchTime: x.punchTime }));
+      }
+      if (relinked.length) this.events.emit('punches.added', { punches: relinked });
+      if (created.length) {
+        await this.audit.log({
+          userId: actor.user?.id, action: 'EMPLOYEES_IMPORTED', entity: 'Employee', ip: actor.ip,
+          details: { deviceId: d.id, count: created.length, employeeIds: created.map((c) => c.employeeId) },
+        });
+      }
+      return {
+        message:
+          `${created.length} employee(s) imported from the device with a login (username and first password = Employee ID).` +
+          (relinked.length ? ` ${relinked.length} earlier punch(es) linked.` : '') +
+          (skipped.length ? ` Skipped ${skipped.length}: ${skipped.slice(0, 10).join(', ')}${skipped.length > 10 ? ' …' : ''} (not numbers only, or the Employee ID is taken).` : '') +
+          (created.length ? ' Set their department and shift on the Employees page.' : ''),
+        records: created.length,
+        data: { created, skipped },
+        update: { userCount: list.length },
+      };
+    });
   }
 
   private async enrollable(userId: number) {

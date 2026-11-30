@@ -6,7 +6,7 @@ import { AuditService } from '../audit/audit.service';
 import { DevicesService } from '../devices/devices.service';
 import { AuthUser } from '../common/current-user.decorator';
 import { nextEmployeeId } from '../common/employee-id';
-import { temporaryPassword } from '../common/passwords';
+import { initialLogin, temporaryPassword } from '../common/passwords';
 import { diff, uniqueConflict } from '../common/prisma-errors';
 import { CreateEmployeeDto, ListEmployeesQuery, ResignDto, UpdateEmployeeDto } from './dto';
 
@@ -22,15 +22,6 @@ type EmployeeRow = Prisma.EmployeeGetPayload<{ include: typeof INCLUDE }>;
 
 const LABELS = { employeeId: 'Employee ID', deviceUserId: 'device user ID', nationalId: 'national ID' };
 const SENSITIVE = ['salary', 'policyExemptReason', 'nationalId', 'address', 'dateOfBirth', 'personalEmail', 'emergencyContactName', 'emergencyContactPhone', 'maritalStatus', 'rfidCard'] as const;
-
-/**
- * Login data for a newly created employee account: the first password is the
- * Employee ID (stored hashed) and must be replaced at first sign-in. Use this
- * for every path that creates employees (single add, any future bulk import).
- */
-export async function initialLogin(employeeId: string) {
-  return { passwordHash: await bcrypt.hash(employeeId, 10), mustChangePassword: true };
-}
 
 const day = (v?: string | null) => (v ? new Date(`${v.slice(0, 10)}T00:00:00.000Z`) : v === null ? null : undefined);
 

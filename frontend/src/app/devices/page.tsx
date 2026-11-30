@@ -274,6 +274,11 @@ function DeviceDetail(props: {
       qc.invalidateQueries({ queryKey: ['device-logs', d.id] });
       qc.invalidateQueries({ queryKey: ['device-punches', d.id] });
       qc.invalidateQueries({ queryKey: ['device-users', d.id] });
+      if (v.path === '/users/import') {
+        qc.invalidateQueries({ queryKey: ['enrollable-users'] });
+        qc.invalidateQueries({ queryKey: ['employees'] });
+        qc.invalidateQueries({ queryKey: ['users'] });
+      }
     },
     onError: (e, v) => onNotice({ ok: false, text: `${v.label}: ${e instanceof ApiError ? e.message : 'failed'}` }),
   });
@@ -413,6 +418,9 @@ function EmployeesTab({
     queryFn: () => api<ActionResult<DeviceUser[]>>(`/devices/${device.id}/users`, { token }),
   });
   const enrolled = new Set((Array.isArray(onDevice.data?.data) ? onDevice.data!.data! : []).map((u) => normDeviceId(u.userId)));
+  // people stored on the terminal who are not employees in HRM yet (so they have no login)
+  const known = new Set((Array.isArray(users.data) ? users.data : []).flatMap((u) => [normDeviceId(u.deviceUserId), normDeviceId(u.employeeId)]));
+  const notInHrm = users.data && Array.isArray(onDevice.data?.data) ? onDevice.data!.data!.filter((u) => !known.has(normDeviceId(u.userId))) : [];
   // reading the device also refreshes its online/offline status
   useEffect(() => {
     if (onDevice.dataUpdatedAt) onRead();
@@ -430,6 +438,22 @@ function EmployeesTab({
           Send all employees
         </button>
       </div>
+      {notInHrm.length > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+          <p>
+            <strong>{notInHrm.length}</strong> {notInHrm.length === 1 ? 'person is' : 'people are'} on this device but not employees in HRM, so they cannot sign in
+            (e.g. {notInHrm.slice(0, 3).map((u) => `${u.userId} ${u.name ?? ''}`.trim()).join(', ')}). Importing creates each employee with a login:
+            username and first password = their device user ID. Nothing is changed on the device.
+          </p>
+          <button
+            className={btnPrimary}
+            disabled={busy}
+            onClick={() => window.confirm(`Import ${notInHrm.length} people from the device as employees?`) && run('Import from device', '/users/import')}
+          >
+            Import {notInHrm.length} from device
+          </button>
+        </div>
+      )}
       {users.isPending ? (
         <p className="text-sm text-slate-500">Loading…</p>
       ) : (
