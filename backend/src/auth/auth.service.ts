@@ -70,6 +70,9 @@ export class AuthService {
     if (currentPassword === newPassword) {
       throw new BadRequestException('New password must be different from the current password');
     }
+    if (user.employeeId && newPassword.trim() === user.employeeId) {
+      throw new BadRequestException('New password must not be your Employee ID');
+    }
     await this.prisma.user.update({
       where: { id: userId },
       data: { passwordHash: await bcrypt.hash(newPassword, 10), mustChangePassword: false },

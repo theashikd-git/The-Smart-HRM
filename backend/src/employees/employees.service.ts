@@ -31,6 +31,15 @@ function temporaryPassword() {
   return `Hrm-${randomInt(1000, 10000)}-${s}`;
 }
 
+/**
+ * Login data for a newly created employee account: the first password is the
+ * Employee ID (stored hashed) and must be replaced at first sign-in. Use this
+ * for every path that creates employees (single add, any future bulk import).
+ */
+export async function initialLogin(employeeId: string) {
+  return { passwordHash: await bcrypt.hash(employeeId, 10), mustChangePassword: true };
+}
+
 const day = (v?: string | null) => (v ? new Date(`${v.slice(0, 10)}T00:00:00.000Z`) : v === null ? null : undefined);
 
 @Injectable()
@@ -149,7 +158,9 @@ export class EmployeesService {
   async create(dto: CreateEmployeeDto, actor: AuthUser, ip?: string) {
     await this.checkLinks(dto);
     const employeeId = dto.employeeId ?? (await this.nextId()).employeeId;
-    const temp = temporaryPassword();
+    // Every new employee gets a login at once: username and first password are
+    // both the Employee ID, and the password must be changed at first sign-in.
+    const login = await initialLogin(employeeId);
     let created;
     try {
       created = await this.prisma.$transaction(async (tx) => {
@@ -158,8 +169,7 @@ export class EmployeesService {
             name: dto.name,
             employeeId,
             role: dto.role ?? Role.EMPLOYEE,
-            passwordHash: await bcrypt.hash(temp, 10),
-            mustChangePassword: true,
+            ...login,
           },
         });
         return tx.employee.create({
@@ -201,7 +211,7 @@ export class EmployeesService {
       details: { id: created.id, employeeId, name: dto.name, role: created.user.role },
     });
     this.devices.syncEmployeeToDevices(created.userId); // new employees go to the device automatically
-    return { employee: this.shape(created, actor), temporaryPassword: temp };
+    return { employee: this.shape(created, actor), temporaryPassword: employeeId };
   }
 
   async update(id: number, dto: UpdateEmployeeDto, actor: AuthUser, ip?: string) {

@@ -17,6 +17,7 @@ export function ForcePasswordChange() {
     e.preventDefault();
     setError('');
     if (next !== again) return setError('The two new passwords do not match.');
+    if (user?.employeeId && next.trim() === user.employeeId) return setError('Your new password must not be your Employee ID.');
     setBusy(true);
     try {
       await api('/auth/change-password', { token, body: { currentPassword: current, newPassword: next } });
@@ -31,7 +32,7 @@ export function ForcePasswordChange() {
   return (
     <section className="mx-auto max-w-md rounded-lg border bg-white p-6">
       <h2 className="text-lg font-semibold">Set your own password</h2>
-      <p className="mt-1 text-sm text-slate-600">You signed in with a temporary password. Choose a new one to continue.</p>
+      <p className="mt-1 text-sm text-slate-600">You signed in with a temporary password{user?.employeeId ? ' (for a new account this is your Employee ID)' : ''}. Choose a new one to continue.</p>
       <form onSubmit={submit} className="mt-4 grid gap-4 text-sm">
         <label className="block font-medium">
           Temporary password

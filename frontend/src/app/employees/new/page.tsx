@@ -41,7 +41,7 @@ export default function NewEmployeePage() {
 
   return (
     <div className="space-y-5">
-      <PageHeader title="Add employee" text="They sign in with their Employee ID and a temporary password, and must set their own password first." />
+      <PageHeader title="Add employee" text="A login is created automatically: the username and first password are both the Employee ID, and they must set their own password at first sign-in." />
       {next.isPending ? (
         <p className="text-sm text-slate-500">Loading…</p>
       ) : (
