@@ -97,7 +97,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       )}
 
       <div className="flex min-h-screen flex-col lg:pl-64 print:!pl-0">
-        <header className="sticky top-0 z-20 flex h-16 print:!hidden shrink-0 items-center gap-3 border-b bg-white/95 px-4 backdrop-blur sm:px-6 lg:px-8">
+        <header className="sticky top-0 z-20 flex h-16 print:!hidden shrink-0 items-center gap-3 border-b bg-white/95 px-4 backdrop-blur sm:px-5 lg:px-6">
           <button
             type="button"
             onClick={() => setMenuOpen(true)}
@@ -132,8 +132,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
         </header>
 
-        <main className="flex-1 px-4 py-6 sm:px-6 lg:px-8 print:p-0">
-          <div className="mx-auto w-full max-w-6xl print:max-w-none">{user.mustChangePassword ? <ForcePasswordChange /> : children}</div>
+        <main className="flex-1 px-4 py-5 sm:px-5 lg:px-6 print:p-0">
+          <div className="w-full max-w-[1600px] print:max-w-none">{user.mustChangePassword ? <ForcePasswordChange /> : children}</div>
         </main>
       </div>
     </div>

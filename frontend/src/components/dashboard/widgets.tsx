@@ -1,6 +1,6 @@
 'use client';
 import Link from 'next/link';
-import { ReactNode, useState } from 'react';
+import { ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import { clock } from '@/lib/attendance';
 import { STATUS_LABEL, STATUS_TONE, AttendanceStatus } from '@/lib/attendance';
 import { Badge } from '@/components/ui';
@@ -113,7 +113,8 @@ export function TodayTiles({ o, extra }: { o: Overview; extra?: ReactNode }) {
 /** Multi-series line chart in plain SVG; scales to its container. */
 export function LineChart({ labels, series, height = 200 }: { labels: string[]; series: { name: string; color: string; values: number[] }[]; height?: number }) {
   const [hover, setHover] = useState<number | null>(null);
-  const W = 640, H = height, L = 32, R = 12, T = 12, B = 26;
+  const [box, W] = useWidth();
+  const H = height, L = 32, R = 24, T = 12, B = 26;
   const max = Math.max(1, ...series.flatMap((s) => s.values));
   const step = Math.max(1, Math.ceil(max / 4));
   const top = step * 4;
@@ -121,7 +122,7 @@ export function LineChart({ labels, series, height = 200 }: { labels: string[]; 
   const y = (v: number) => T + (H - T - B) * (1 - v / top);
   return (
     <div>
-      <svg viewBox={`0 0 ${W} ${H}`} className="h-auto w-full" role="img" aria-label={series.map((s) => s.name).join(', ')} onMouseLeave={() => setHover(null)}>
+      <svg ref={box} viewBox={`0 0 ${W} ${H}`} style={{ height: H }} className="block w-full" role="img" aria-label={series.map((s) => s.name).join(', ')} onMouseLeave={() => setHover(null)}>
         {[0, 1, 2, 3, 4].map((k) => (
           <g key={k}>
             <line x1={L} x2={W - R} y1={y(k * step)} y2={y(k * step)} stroke="#e2e8f0" strokeDasharray={k ? '3 3' : undefined} />
@@ -159,7 +160,8 @@ export function LineChart({ labels, series, height = 200 }: { labels: string[]; 
 /** Grouped columns (e.g. hired vs left per month) with an optional line on top (headcount). */
 export function ColumnChart({ labels, series, line, height = 200 }: { labels: string[]; series: { name: string; color: string; values: number[] }[]; line?: { name: string; color: string; values: number[] }; height?: number }) {
   const [hover, setHover] = useState<number | null>(null);
-  const W = 640, H = height, L = 32, R = line ? 36 : 12, T = 12, B = 26;
+  const [box, W] = useWidth();
+  const H = height, L = 32, R = line ? 36 : 12, T = 12, B = 26;
   const max = Math.max(1, ...series.flatMap((s) => s.values));
   const lmax = line ? Math.max(1, ...line.values) : 1;
   const step = Math.max(1, Math.ceil(max / 4));
@@ -172,7 +174,7 @@ export function ColumnChart({ labels, series, line, height = 200 }: { labels: st
   const cx = (i: number) => L + band * i + band / 2;
   return (
     <div>
-      <svg viewBox={`0 0 ${W} ${H}`} className="h-auto w-full" role="img" aria-label={[...series, ...(line ? [line] : [])].map((s) => s.name).join(', ')} onMouseLeave={() => setHover(null)}>
+      <svg ref={box} viewBox={`0 0 ${W} ${H}`} style={{ height: H }} className="block w-full" role="img" aria-label={[...series, ...(line ? [line] : [])].map((s) => s.name).join(', ')} onMouseLeave={() => setHover(null)}>
         {[0, 1, 2, 3, 4].map((k) => (
           <g key={k}>
             <line x1={L} x2={W - R} y1={y(k * step)} y2={y(k * step)} stroke="#e2e8f0" strokeDasharray={k ? '3 3' : undefined} />
@@ -510,4 +512,20 @@ export function ActivityCard({ o }: { o: Overview }) {
       )}
     </Card>
   );
+}
+
+/** Tracks an element's width so charts redraw at their real size instead of stretching. */
+function useWidth(): [(el: SVGSVGElement | null) => void, number] {
+  const [w, setW] = useState(640);
+  const obs = useRef<ResizeObserver | null>(null);
+  useEffect(() => () => obs.current?.disconnect(), []);
+  const ref = useCallback((el: SVGSVGElement | null) => {
+    obs.current?.disconnect();
+    if (!el) return;
+    const now = el.getBoundingClientRect().width;
+    if (now) setW(Math.max(240, Math.round(now)));
+    obs.current = new ResizeObserver(([e]) => setW(Math.max(240, Math.round(e.contentRect.width))));
+    obs.current.observe(el);
+  }, []);
+  return [ref, w];
 }
