@@ -20,3 +20,4 @@
 | 2026-11-30 | Dashboard spacing fix | Wider content area and tighter padding in the portal shell; charts redraw at their real width | Ashik Dewan (X-Pie team) |
 | 2026-11-30 | Change: automatic employee logins | Adding an employee creates the login with the Employee ID as username and first password; forced password change at first sign-in, enforced in the backend; new password cannot be the Employee ID | Claude (for X-Pie) |
 | 2026-11-30 | Change: Users & Roles | /users API and Users & Roles screen: create HR/Admin accounts (new or linked to an employee), Director/Manager/Supervisor/Employee via Add employee with role preselected, edit role/status, reset password; Admin-only rules for Admin accounts; audited | Claude (for X-Pie) |
+| 2026-11-30 | Docs | USER_CREATION.md: how users are created in this codebase (login kinds, create paths, first-login rule, key files, recipe for a new role) | Claude (for X-Pie) |

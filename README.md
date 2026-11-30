@@ -1,6 +1,6 @@
 # Smart HRM
 
-A hospital Human Resource Management System: employees, shifts, duty rosters, biometric attendance and leave management in one role-based web app. Built from the Smart HRM project proposal (Team Xpie). Build progress: see `task.md` and `tracker.md`.
+A hospital Human Resource Management System: employees, shifts, duty rosters, biometric attendance and leave management in one role-based web app. Built from the Smart HRM project proposal (Team Xpie). Build progress: see `task.md` and `tracker.md`. How logins and roles are created: see `USER_CREATION.md`.
 
 **Stack:** Next.js 14 (frontend), NestJS + Prisma (backend), PostgreSQL. Runs with only Node.js and PostgreSQL installed. No Docker.
 
