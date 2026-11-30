@@ -1,20 +1,31 @@
 'use client';
-import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { Suspense, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { api } from '@/lib/api';
+import { api, Role } from '@/lib/api';
 import { useAuth } from '@/store/auth';
 import { Employee } from '@/lib/hr';
 import { EmployeeForm } from '@/components/employees/EmployeeForm';
 import { TempPassword } from '@/components/employees/TempPassword';
 import { btnPrimary, btnSecondary, EmptyState, PageHeader } from '@/components/ui';
 
-export default function NewEmployeePage() {
+export default function NewEmployeeRoute() {
+  return (
+    <Suspense>
+      <NewEmployeePage />
+    </Suspense>
+  );
+}
+
+function NewEmployeePage() {
   const router = useRouter();
   const qc = useQueryClient();
   const { token, user } = useAuth();
   const [done, setDone] = useState<{ employee: Employee; temporaryPassword?: string } | null>(null);
   const [formKey, setFormKey] = useState(0);
+  // Users > Add user sends ?role=DIRECTOR (etc.) to start with that role
+  const roleParam = useSearchParams().get('role');
+  const presetRole = (['EMPLOYEE', 'SUPERVISOR', 'MANAGER', 'DIRECTOR'] as Role[]).find((x) => x === roleParam);
   const canManage = user?.role === 'HR' || user?.role === 'ADMIN';
   const next = useQuery({
     queryKey: ['employees', 'next-id', formKey],
@@ -49,6 +60,7 @@ export default function NewEmployeePage() {
           key={formKey}
           token={token!}
           nextId={next.data?.employeeId}
+          presetRole={presetRole}
           onCancel={() => router.push('/employees')}
           onSaved={(r) => {
             qc.invalidateQueries({ queryKey: ['employees'] });

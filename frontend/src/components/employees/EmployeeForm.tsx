@@ -21,10 +21,10 @@ const ROLES: { id: Role; label: string }[] = [
 
 type FormState = Record<string, string | boolean>;
 
-function initial(e?: Employee, nextId?: string): FormState {
+function initial(e?: Employee, nextId?: string, presetRole?: Role): FormState {
   const s = (v: unknown) => (v === null || v === undefined ? '' : String(v));
   return {
-    name: s(e?.name), employeeId: e?.employeeId ?? nextId ?? '', role: e?.role ?? 'EMPLOYEE',
+    name: s(e?.name), employeeId: e?.employeeId ?? nextId ?? '', role: e?.role ?? presetRole ?? 'EMPLOYEE',
     departmentId: s(e?.departmentId), designationId: s(e?.designationId), shiftId: s(e?.shiftId), reportsToId: s(e?.reportsToId),
     gender: s(e?.gender), dateOfBirth: s(e?.dateOfBirth).slice(0, 10), bloodGroup: s(e?.bloodGroup), maritalStatus: s(e?.maritalStatus),
     nationalId: s(e?.nationalId), phone: s(e?.phone), personalEmail: s(e?.personalEmail), address: s(e?.address),
@@ -39,15 +39,17 @@ function initial(e?: Employee, nextId?: string): FormState {
 
 /** Add / edit form with the four tabs from the plan. */
 export function EmployeeForm({
-  token, employee, nextId, onSaved, onCancel,
+  token, employee, nextId, presetRole, onSaved, onCancel,
 }: {
   token: string;
   employee?: Employee;
   nextId?: string;
+  /** Role to start with, e.g. from Users > Add user. */
+  presetRole?: Role;
   onSaved: (result: { employee: Employee; temporaryPassword?: string }) => void;
   onCancel: () => void;
 }) {
-  const [f, setF] = useState<FormState>(() => initial(employee, nextId));
+  const [f, setF] = useState<FormState>(() => initial(employee, nextId, presetRole));
   const [tab, setTab] = useState<Tab>('private');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -80,7 +82,9 @@ export function EmployeeForm({
     const num = (v: string | boolean) => (v === '' ? (employee ? null : undefined) : Number(v));
     const str = (v: string | boolean) => (v === '' ? (employee ? null : undefined) : (v as string));
     const body: Record<string, unknown> = {
-      name: f.name, role: f.role,
+      name: f.name,
+      // HR/Admin access for a linked employee is managed on the Users screen
+      role: ROLES.some((r) => r.id === f.role) ? f.role : undefined,
       departmentId: num(f.departmentId), designationId: num(f.designationId), shiftId: num(f.shiftId), reportsToId: num(f.reportsToId),
       gender: str(f.gender), dateOfBirth: str(f.dateOfBirth), bloodGroup: str(f.bloodGroup), maritalStatus: str(f.maritalStatus),
       nationalId: str(f.nationalId), phone: str(f.phone), personalEmail: str(f.personalEmail), address: str(f.address),
@@ -133,8 +137,9 @@ export function EmployeeForm({
             className={`${inputCls} font-mono`}
           />
         </Field>
-        <Field label="Employee role" hint="Decides which portal they see.">
-          <select value={f.role as string} onChange={set('role')} className={inputCls}>
+        <Field label="Employee role" hint={ROLES.some((r) => r.id === f.role) ? 'Decides which portal they see.' : 'Has HR/Admin access. Change it on the Users screen.'}>
+          <select value={f.role as string} onChange={set('role')} disabled={!ROLES.some((r) => r.id === f.role)} className={inputCls}>
+            {!ROLES.some((r) => r.id === f.role) && <option value={f.role as string}>{f.role as string}</option>}
             {ROLES.map((r) => (
               <option key={r.id} value={r.id}>{r.label}</option>
             ))}

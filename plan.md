@@ -78,6 +78,6 @@ Hardware access (mock first, verify on real device later); device session limits
 - Leave entitlement numbers and carry-forward rules per type
 - Approval chain details per department
 - Notification channel for "employee is notified" (in-app / email / other)
-- Default login credentials / seed data
+- Default login credentials / seed data (decided 2026-11-30: a new employee's username and first password are the Employee ID, changed at first sign-in; HR/Admin accounts are created on the Users & Roles screen with a temporary password)
 - Hosting, hardware, and deployment target specifics
 - Test strategy and coverage targets

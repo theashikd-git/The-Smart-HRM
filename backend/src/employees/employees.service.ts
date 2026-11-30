@@ -1,12 +1,12 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma, Role } from '@prisma/client';
 import * as bcrypt from 'bcryptjs';
-import { randomInt } from 'crypto';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
 import { DevicesService } from '../devices/devices.service';
 import { AuthUser } from '../common/current-user.decorator';
 import { nextEmployeeId } from '../common/employee-id';
+import { temporaryPassword } from '../common/passwords';
 import { diff, uniqueConflict } from '../common/prisma-errors';
 import { CreateEmployeeDto, ListEmployeesQuery, ResignDto, UpdateEmployeeDto } from './dto';
 
@@ -22,14 +22,6 @@ type EmployeeRow = Prisma.EmployeeGetPayload<{ include: typeof INCLUDE }>;
 
 const LABELS = { employeeId: 'Employee ID', deviceUserId: 'device user ID', nationalId: 'national ID' };
 const SENSITIVE = ['salary', 'policyExemptReason', 'nationalId', 'address', 'dateOfBirth', 'personalEmail', 'emergencyContactName', 'emergencyContactPhone', 'maritalStatus', 'rfidCard'] as const;
-
-/** Readable temporary password, e.g. Hrm-4827-kqxt. */
-function temporaryPassword() {
-  const letters = 'abcdefghjkmnpqrstuvwxyz';
-  let s = '';
-  for (let i = 0; i < 4; i++) s += letters[randomInt(letters.length)];
-  return `Hrm-${randomInt(1000, 10000)}-${s}`;
-}
 
 /**
  * Login data for a newly created employee account: the first password is the

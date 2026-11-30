@@ -28,6 +28,7 @@ export const ROLE_INFO: Record<Role, { label: string; blurb: string; nav: NavIte
     nav: [
       { label: 'Dashboard', href: '/dashboard' },
       { label: 'Employees', href: '/employees' },
+      { label: 'Users & Roles', href: '/users' },
       { label: 'Organization', href: '/organization' },
       { label: 'Shifts', href: '/shifts' },
       { label: 'Holidays', href: '/holidays' },
@@ -45,6 +46,7 @@ export const ROLE_INFO: Record<Role, { label: string; blurb: string; nav: NavIte
     nav: [
       { label: 'Dashboard', href: '/dashboard' },
       { label: 'Employees', href: '/employees' },
+      { label: 'Users & Roles', href: '/users' },
       { label: 'Organization', href: '/organization' },
       { label: 'Shifts', href: '/shifts' },
       { label: 'Holidays', href: '/holidays' },

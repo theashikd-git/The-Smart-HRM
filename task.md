@@ -130,6 +130,28 @@ Per module, tasks are grouped Database → Backend → Frontend → Roles. Tasks
 - [x] e2e checks (21)
 - [ ] Overtime requests (no overtime request flow yet)
 
+## Change request: dashboard spacing (2026-11-30)
+- [x] Wider content area (up to 1600px) with tighter page padding in the portal shell
+- [x] Line and column charts redraw at their real width instead of stretching
+
+## Change request: automatic employee logins (owner request, 2026-11-30)
+- [x] Adding an employee creates the login at once: username and first password are both the Employee ID (stored hashed), role from the form (default Employee)
+- [x] `mustChangePassword` set; backend guard blocks every other route until the password is changed; flag cleared after a successful change
+- [x] New password cannot be the Employee ID (backend and change-password screen)
+- [x] Shared `initialLogin()` helper for any future bulk import; no backfill needed (every employee profile already requires a login)
+- [x] Reset password still gives a random temporary password
+
+## Change request: Users & Roles (owner request, 2026-11-30)
+**Backend**
+- [x] `/users` (HR/Admin): list with role and search, create HR/Admin accounts (new, or link an existing employee), edit name/email/role/active, reset password; all audited (`USER_CREATED`, `USER_UPDATED`, `PASSWORD_RESET`)
+- [x] Rules: only Admin creates or changes Admin accounts; no self role change or self deactivation; last active Admin kept; Employee ID roles need an employee profile; employee profiles are deactivated through Resign
+- [x] New and reset accounts must change the temporary password at first sign-in
+
+**Frontend**
+- [x] Users & Roles screen (HR/Admin menu): list, filters, Add user, Edit, Reset password, temporary password shown once
+- [x] Add user with Director/Manager/Supervisor/Employee opens Add employee with that role selected
+- [x] Employee form leaves HR/Admin access of a linked employee unchanged
+
 ## Later modules (build order, tasks TBD until each starts)
 - [x] 1. Org Structure (Departments, Designations, Shifts), 2026-11-28
 - [x] 2. Employees, 2026-11-28

@@ -190,3 +190,10 @@ Final project delivery
 Golden Rule: Plan → Approve → Build → Test → Track → Report → Wait for "next".
 
 Build Smart HRM systematically, preserve existing functionality, follow approved requirements, and never proceed beyond the owner's authorization.
+
+14. Owner Decisions Log (keep in step with task.md and tracker.md)
+
+- 2026-11-30 Dashboard: one dashboard per portal (HR/Admin, Director read-only, Manager/Supervisor team, Employee self), scoped in the backend.
+- 2026-11-30 Dashboard spacing: wider content area (up to 1600px), tighter padding, charts drawn at their real width.
+- 2026-11-30 Employee logins: adding an employee creates the login automatically; username and first password are both the Employee ID; the password must be changed at first sign-in (enforced by a backend guard) and cannot be the Employee ID.
+- 2026-11-30 Users & Roles: HR/Admin manage every login account; HR/Admin accounts are created there (new or linked to an employee), other roles through Add employee; only an Administrator manages Administrator accounts; every new or reset account must change its temporary password first.

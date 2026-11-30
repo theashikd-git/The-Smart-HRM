@@ -76,13 +76,15 @@ All demo accounts use the password `Password@123`. Change or remove them before 
 | Employee Login | `003` | Supervisor |
 | Employee Login | `004` | Employee |
 
-HR and Admin log in with email and password. Everyone else logs in with Employee ID and password.
+HR and Admin log in with email and password. Everyone else logs in with Employee ID and password. Each portal opens on its own **Dashboard** (HR/Admin, Director, Manager/Supervisor, Employee).
 
 ## Employees, Organization and Shifts
 Sign in as HR or Admin. Set up in this order:
 1. **Organization**: add designations (e.g. Staff Nurse), then departments, and tick the designations each department uses. Only an Administrator can edit the Company tab.
 2. **Shifts**: add fixed shifts (start and end time, overnight is fine) or flexible shifts (hours per day), with grace minutes and weekly off days.
-3. **Employees**: Add employee. The Employee ID is filled with the next free number (005, 006, ...). The form has four tabs: Private Information, Device Access Settings, Attendance Settings and Payroll Settings. After saving you get a **temporary password** once; the employee signs in on the Employee Login tab and must set their own password first. New employees are sent to every active device automatically. Resign turns their login off and removes them from the devices; Reinstate brings them back.
+3. **Employees**: Add employee. The Employee ID is filled with the next free number (005, 006, ...). The form has four tabs: Private Information, Device Access Settings, Attendance Settings and Payroll Settings. Saving creates the login automatically: the **username and first password are both the Employee ID** (e.g. 005 / 005). The employee signs in on the Employee Login tab and must set their own password before anything else opens (the new password cannot be the Employee ID). **Reset password** gives a random temporary password, also changed at the next sign-in. New employees are sent to every active device automatically. Resign turns their login off and removes them from the devices; Reinstate brings them back.
+
+4. **Users & Roles** (HR and Admin): every login account in one list, with role, sign-in name, employee profile and status. **Add user** creates HR or Administrator accounts (email sign-in), either as a new account or by giving an existing employee that access (they keep their employee profile and sign in with the email from then on). Choosing Director, Manager, Supervisor or Employee opens Add employee with that role already selected, because those roles sign in with an Employee ID and need an employee profile. Every new or reset account gets a temporary password and must change it at first sign-in. Only an Administrator can create or change Administrator accounts; nobody can change their own role or deactivate themselves; the last active Administrator cannot be removed.
 
 Managers and Supervisors see their own department under **My Team** (a Supervisor never sees a Manager). The Director sees everyone, read-only. Every Employee ID login has **My Profile**.
 
