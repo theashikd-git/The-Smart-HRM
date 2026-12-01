@@ -93,9 +93,10 @@ Per module, tasks are grouped Database → Backend → Frontend → Roles. Tasks
 - [x] Punches processed with the shift rules (or company office hours): Present, Grace, Late, Absent, Half day, Short hours, Holiday, Holiday duty, Weekly off; late, early-out, overtime and worked minutes; overnight shifts; missing punch
 - [x] Processing after every device sync, after holiday changes, on a timer (ATTENDANCE_PROCESS_MINUTES) and with Recalculate (HR/Admin); corrected days are never overwritten
 - [x] Manual punches and status corrections: HR/Admin apply at once; Manager/Supervisor send to HR for approve/reject; audit log
-- [x] Attendance screen: Report (printable A4 with letterhead), Monthly (CSV), Late, Absent, Overtime, Corrections; day details with raw punches; My/Team Attendance scoped by role
+- [x] Attendance screen: Report (A4 PDF with letterhead: Print and Download PDF), Monthly (CSV), Late, Absent, Overtime, Corrections; day details with raw punches; My/Team Attendance scoped by role
 - [x] e2e checks (52)
 - [x] Part 2 (2026-11-28): grace and late policies (window, free graces, every X = 1 absent, reset each window / every N days / never), policy absent days dated on the last arrival and linked to it, coverage (everyone, departments, designations, employees, Except) with most specific winning, exemptions, versions with effective dates, Recalculate from date; Policies tab; Policy Absent in Absent report, Monthly summary and printed report; migration `20261128180000_attendance_policies`; 32 e2e checks
+- [x] Change (2026-12-01): Attendance Report PDF. Filters From, To, Department, Employee (plus Search and Status); lists return at most 2,000 day records and 2,000 policy absences and say when they were cut off (warning on screen and in the PDF); A4 portrait PDF built in the browser (jsPDF + jspdf-autotable, `frontend/src/lib/attendance-pdf.ts`): letterhead (company name, address, phone, email), title block, one section per employee sorted by name with oldest-first rows and policy absences merged by date, totals line, Overall Summary, "Page X of Y"; Print opens it in a new tab with the print dialog (downloads if the popup is blocked), Download PDF saves `attendance-report-YYYY-MM-DD.pdf`
 
 ## Module 6: Leave Management (2026-11-28)
 - [x] Leave types (Casual, Sick, Annual, Compensatory, Maternity, Unpaid seeded; add/edit, half day, paid/unpaid, needs document) and policy days per service year by employee category, with carry forward up to a limit; migration `20261128190000_leave`
@@ -171,5 +172,5 @@ Per module, tasks are grouped Database → Backend → Frontend → Roles. Tasks
 - [ ] 11. Testing and final README review
 
 ## Future work (not in current build)
-- [ ] PDF/spreadsheet file export
+- [ ] PDF/spreadsheet file export (Attendance Report PDF done 2026-12-01; other screens still CSV or print)
 - [ ] Real-time push synchronization from device

@@ -13,6 +13,8 @@ import { CreateCorrectionDto, ListAttendanceQuery, MonthlyQuery, RecalculateDto 
 
 const STAFF: Role[] = [Role.ADMIN, Role.HR];
 const MAX_LIST_DAYS = 93;
+/** Most day records (and, separately, policy absences) one attendance list returns. */
+const MAX_LIST_ROWS = 2000;
 const MAX_RECALC_DAYS = 366;
 const EMPLOYEE_SELECT = {
   id: true,
@@ -84,7 +86,10 @@ export class AttendanceService implements OnApplicationBootstrap, OnModuleDestro
   private async company() {
     const c = await this.prisma.company.findUnique({ where: { id: 1 } });
     const rule: CompanyRule = { officeStart: c?.officeStart ?? null, officeEnd: c?.officeEnd ?? null, workingDays: c?.workingDays ?? [] };
-    return { rule, tz: resolveTz(c?.timeZone), name: c?.name ?? 'Hospital' };
+    return {
+      rule, tz: resolveTz(c?.timeZone), name: c?.name ?? 'Hospital',
+      letterhead: { name: c?.name ?? 'Hospital', address: c?.address ?? null, phone: c?.phone ?? null, email: c?.email ?? null },
+    };
   }
 
   /**
@@ -286,11 +291,11 @@ export class AttendanceService implements OnApplicationBootstrap, OnModuleDestro
         where,
         include: { employee: { select: EMPLOYEE_SELECT } },
         orderBy: [{ date: 'desc' }, { employee: { user: { employeeId: 'asc' } } }],
-        take: 5000,
+        take: MAX_LIST_ROWS + 1, // one extra row tells us the list was cut off
       }),
       this.prisma.attendance.groupBy({ by: ['status'], where, _count: { _all: true } }),
     ]);
-    const { tz, name } = await this.company();
+    const { tz, name, letterhead } = await this.company();
     // policy absent days are separate records; they show on the full report and the Absent view
     const withPolicy = (!q.view || q.view === 'all' || q.view === 'absent') && !q.status;
     const policyAbsences = withPolicy
@@ -298,12 +303,19 @@ export class AttendanceService implements OnApplicationBootstrap, OnModuleDestro
           where: { date: { gte: ymdToDate(q.from), lte: ymdToDate(q.to) }, employee: where.employee },
           include: { employee: { select: EMPLOYEE_SELECT }, policy: { select: { name: true } } },
           orderBy: [{ date: 'desc' }],
-          take: 2000,
+          take: MAX_LIST_ROWS + 1,
         })
       : [];
+    // Say when a list was cut off, so the screen and the PDF can warn instead of hiding it.
+    const truncated = rows.length > MAX_LIST_ROWS || policyAbsences.length > MAX_LIST_ROWS;
+    rows.splice(MAX_LIST_ROWS);
+    policyAbsences.splice(MAX_LIST_ROWS);
     return {
       timeZone: tz,
       company: name,
+      letterhead,
+      truncated,
+      maxRows: MAX_LIST_ROWS,
       totals: { ...Object.fromEntries(counts.map((c) => [c.status, c._count._all])), ...(policyAbsences.length ? { POLICY_ABSENT: policyAbsences.length } : {}) },
       policyAbsences: policyAbsences.map((a) => ({ ...a, date: dateToYmd(a.date), arrivalDates: a.arrivalDates.map(dateToYmd) })),
       rows: rows.map((r) => ({ ...r, date: dateToYmd(r.date) })),

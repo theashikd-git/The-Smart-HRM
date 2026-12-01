@@ -3,7 +3,7 @@ import { FormEvent, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { useAuth } from '@/store/auth';
-import { Department } from '@/lib/hr';
+import { Department, Employee } from '@/lib/hr';
 import {
   AttendanceList, AttendanceRow, AttendanceStatus, clockOn, Correction, CorrectionStatus, dayLabel, DayDetail, localToday, mins, Monthly,
   PolicyAbsence, STATUS_LABEL, STATUS_TONE, STATUSES,
@@ -98,14 +98,26 @@ function DailyList({ token, view, isSelf, canCorrect, onCorrect, printable }: {
   const [from, setFrom] = useState(monthStart());
   const [to, setTo] = useState(localToday());
   const [departmentId, setDepartmentId] = useState('');
+  const [employeeId, setEmployeeId] = useState('');
   const [q, setQ] = useState('');
   const [status, setStatus] = useState<AttendanceStatus | 'MISSING' | 'EARLY' | ''>('');
   const [open, setOpen] = useState<{ employeeId: number; date: string } | null>(null);
+  const [pdfBusy, setPdfBusy] = useState(false);
+  const [pdfMsg, setPdfMsg] = useState<Notice>(null);
   const depts = useQuery({ queryKey: ['departments'], queryFn: () => api<Department[]>('/departments', { token }), enabled: !isSelf });
+  // the Employee filter on the Attendance Report (people the user may see, in the chosen department)
+  const people = useQuery({
+    queryKey: ['employees', 'attendance-filter', departmentId],
+    queryFn: () => api<Employee[]>(`/employees?status=ALL${departmentId ? `&departmentId=${departmentId}` : ''}`, { token }),
+    enabled: !isSelf && !!printable,
+  });
+  const peopleList = (Array.isArray(people.data) ? people.data : []).slice().sort((a, b) => a.user.name.localeCompare(b.user.name));
+  const picked = peopleList.find((p) => String(p.id) === employeeId);
 
   const effView: View = status === 'MISSING' ? 'missing' : status === 'EARLY' ? 'early' : view;
   const params = new URLSearchParams({ from, to, view: effView });
   if (departmentId) params.set('departmentId', departmentId);
+  if (employeeId) params.set('employeeId', employeeId);
   if (q.trim()) params.set('q', q.trim());
   if (status && status !== 'MISSING' && status !== 'EARLY') params.set('status', status);
   const list = useQuery({
@@ -132,6 +144,27 @@ function DailyList({ token, view, isSelf, canCorrect, onCorrect, printable }: {
   const sum = (k: 'workMinutes' | 'lateMinutes' | 'overtimeMinutes') => rows.reduce((n, r) => n + r[k], 0);
   const title = { all: 'Attendance Report', late: 'Late Report', absent: 'Absent Report', overtime: 'Overtime Report', missing: 'Missing Punch Report', early: 'Early Out Report' }[effView];
 
+  /** Print and Download PDF share one builder (lib/attendance-pdf), loaded only when used. */
+  async function pdf(mode: 'print' | 'download') {
+    if (!data) return;
+    setPdfBusy(true);
+    setPdfMsg(null);
+    try {
+      const m = await import('@/lib/attendance-pdf');
+      const input = {
+        letterhead: data.letterhead, timeZone: tz, from, to, department: deptName ?? null,
+        employee: picked ? { name: picked.user.name, employeeId: picked.user.employeeId } : null,
+        rows, policyAbsences: policyRows, truncated: data.truncated, maxRows: data.maxRows,
+      };
+      if (mode === 'download') m.downloadAttendancePdf(input);
+      else if (!m.printAttendancePdf(input)) setPdfMsg({ ok: true, text: 'The browser blocked the print tab, so the PDF was downloaded instead.' });
+    } catch (e) {
+      setPdfMsg({ ok: false, text: `Could not build the PDF: ${errText(e)}` });
+    } finally {
+      setPdfBusy(false);
+    }
+  }
+
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-end gap-3 print:hidden">
@@ -140,11 +173,19 @@ function DailyList({ token, view, isSelf, canCorrect, onCorrect, printable }: {
         {!isSelf && (
           <>
             <Field label="Department" className="w-48">
-              <select value={departmentId} onChange={(e) => setDepartmentId(e.target.value)} className={inputCls}>
+              <select value={departmentId} onChange={(e) => { setDepartmentId(e.target.value); setEmployeeId(''); }} className={inputCls}>
                 <option value="">All departments</option>
                 {(Array.isArray(depts.data) ? depts.data : []).map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
               </select>
             </Field>
+            {printable && (
+              <Field label="Employee" className="w-56">
+                <select value={employeeId} onChange={(e) => setEmployeeId(e.target.value)} className={inputCls}>
+                  <option value="">All employees</option>
+                  {peopleList.map((p) => <option key={p.id} value={p.id}>{p.user.name} ({p.user.employeeId})</option>)}
+                </select>
+              </Field>
+            )}
             <Field label="Search" className="w-48"><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Name or ID" className={inputCls} /></Field>
           </>
         )}
@@ -158,8 +199,19 @@ function DailyList({ token, view, isSelf, canCorrect, onCorrect, printable }: {
             </select>
           </Field>
         )}
-        {printable && <button className={`${btnSecondary} mb-0.5`} onClick={() => window.print()} disabled={!items.length}>Print / PDF</button>}
+        {printable && (
+          <div className="mb-0.5 flex gap-2">
+            <button className={btnSecondary} onClick={() => pdf('print')} disabled={!items.length || pdfBusy}>Print</button>
+            <button className={btnSecondary} onClick={() => pdf('download')} disabled={!items.length || pdfBusy}>{pdfBusy ? 'Building…' : 'Download PDF'}</button>
+          </div>
+        )}
       </div>
+      {pdfMsg && <div className="print:hidden"><NoticeBar notice={pdfMsg} onClose={() => setPdfMsg(null)} /></div>}
+      {data?.truncated && (
+        <div className="print:hidden">
+          <NoticeBar notice={{ ok: false, text: `Only the first ${data.maxRows.toLocaleString()} records are shown${printable ? ' and printed' : ''}. Narrow the dates, department or employee to see the rest.` }} />
+        </div>
+      )}
 
       {/* letterhead, printed only */}
       <div className="hidden border-b-2 border-slate-800 pb-2 print:block">
@@ -262,7 +314,6 @@ function DailyList({ token, view, isSelf, canCorrect, onCorrect, printable }: {
               </tr>
             </tfoot>
           </table>
-          {rows.length >= 5000 && <p className="px-3 py-2 text-xs text-amber-800 print:hidden">Showing the first 5,000 days. Narrow the dates or department to see the rest.</p>}
         </div>
       )}
       <p className="hidden pt-2 text-[9px] text-slate-500 print:block">Printed {new Date().toLocaleString()} · times in {tz}</p>

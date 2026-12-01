@@ -88,6 +88,9 @@ Sign in as HR or Admin. Set up in this order:
 
 Managers and Supervisors see their own department under **My Team** (a Supervisor never sees a Manager). The Director sees everyone, read-only. Every Employee ID login has **My Profile**.
 
+## Attendance Report (PDF)
+Attendance > Attendance Report: pick From, To, Department and Employee (Search and Status narrow it further). **Download PDF** saves `attendance-report-YYYY-MM-DD.pdf`; **Print** opens the same A4 portrait PDF in a new tab with the print dialog (if the browser blocks the tab, the file is downloaded instead). The PDF has the company letterhead (name, address, phone, email from Organization > Company), one section per employee with a totals line, policy absent days merged in by date, an Overall Summary when more than one employee is included, and "Page X of Y" on every page. A report holds at most 2,000 records; when there are more, the screen and the PDF both say so. The PDF uses Helvetica, so Bangla text does not print.
+
 ## Biometric device (fingerprint)
 Sign in as HR or Admin and open **Devices** in the menu. Add a device with its IP address and port (ZKTeco default 4370), then use **Test connection**, **Send all employees** and **Sync from device**. Director can view devices read-only; only Admin can remove a device.
 

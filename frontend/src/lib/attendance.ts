@@ -21,7 +21,11 @@ export interface AttendanceRow {
   punchCount: number; missingPunch: boolean; workMinutes: number; lateMinutes: number; earlyOutMinutes: number; overtimeMinutes: number;
   holidayName: string | null; isManual: boolean; note: string | null; employee: AttEmployee;
 }
-export interface AttendanceList { timeZone: string; company: string; totals: Partial<Record<AttendanceStatus | 'POLICY_ABSENT', number>>; rows: AttendanceRow[]; policyAbsences: PolicyAbsence[] }
+export interface Letterhead { name: string; address: string | null; phone: string | null; email: string | null }
+export interface AttendanceList {
+  timeZone: string; company: string; letterhead: Letterhead; truncated: boolean; maxRows: number;
+  totals: Partial<Record<AttendanceStatus | 'POLICY_ABSENT', number>>; rows: AttendanceRow[]; policyAbsences: PolicyAbsence[];
+}
 
 export interface MonthlyRow {
   employee: AttEmployee; counts: Partial<Record<AttendanceStatus, number>>;

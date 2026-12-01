@@ -25,7 +25,7 @@ Smart HRM is a web-based Human Resource Management System for a hospital. It bri
 - More than one biometric vendor, or more than one hospital/company per deployment.
 
 ### Future work (after the 12-week plan)
-- PDF/spreadsheet file export.
+- PDF/spreadsheet file export (the Attendance Report PDF was brought forward on 2026-12-01).
 - Real-time push sync from the device.
 
 ## 3. Roles
@@ -151,7 +151,7 @@ Order: Foundation → Org Structure → Employees → Devices → Holidays → A
 - [ ] UI design (Figma file not provided; TBD)
 
 ### Future work
-- [ ] PDF/spreadsheet export
+- [ ] PDF/spreadsheet export (Attendance Report PDF done 2026-12-01)
 - [ ] Real-time push sync from the device
 
 ## 9. Risks
