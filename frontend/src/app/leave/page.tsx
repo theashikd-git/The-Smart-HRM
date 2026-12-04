@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { useAuth } from '@/store/auth';
+import { usePermissions } from '@/lib/permissions';
 import { Department } from '@/lib/hr';
 import { Balances, LeaveRequest, LeaveStatus, statusLabel } from '@/lib/leave';
 import { LeaveForm } from '@/components/leave/LeaveForm';
@@ -17,6 +18,7 @@ export default function LeavePage() {
   const role = user?.role;
   const isStaff = role === 'HR' || role === 'ADMIN';
   const hasProfile = !isStaff; // HR/Admin accounts sign in by email and have no employee profile
+  const { can } = usePermissions();
   const canApprove = role !== 'EMPLOYEE';
   const canFileForOthers = isStaff || role === 'MANAGER' || role === 'SUPERVISOR';
   const seesRequests = role !== 'EMPLOYEE';
@@ -26,7 +28,7 @@ export default function LeavePage() {
   if (hasProfile) tabs.push({ id: 'mine', label: 'My Leave' });
   if (canApprove) tabs.push({ id: 'approvals', label: 'Approvals' });
   if (seesRequests) tabs.push({ id: 'requests', label: isStaff || role === 'DIRECTOR' ? 'All Requests' : 'Team Requests' });
-  if (isStaff || role === 'DIRECTOR') tabs.push({ id: 'policy', label: 'Leave Policy' }, { id: 'workflows', label: 'Leave Workflows' });
+  if (can('leave.setup.view')) tabs.push({ id: 'policy', label: 'Leave Policy' }, { id: 'workflows', label: 'Leave Workflows' });
   const [tab, setTab] = useState<Tab>(tabs[0]?.id ?? 'mine');
   const [notice, setNotice] = useState<Notice>(null);
   const [form, setForm] = useState<'self' | 'behalf' | null>(null);
@@ -55,9 +57,9 @@ export default function LeavePage() {
         <div className="p-5">
           {tab === 'mine' && <MyLeave token={token!} onDone={refresh} />}
           {tab === 'approvals' && <Approvals token={token!} onDone={refresh} />}
-          {tab === 'requests' && <AllRequests token={token!} canCancel={isStaff || role === 'MANAGER'} onDone={refresh} />}
-          {tab === 'policy' && <LeavePolicyTab token={token!} canManage={isStaff} onNotice={setNotice} />}
-          {tab === 'workflows' && <WorkflowsTab token={token!} canManage={isStaff} onNotice={setNotice} />}
+          {tab === 'requests' && <AllRequests token={token!} canCancel={can('leave.cancel')} onDone={refresh} />}
+          {tab === 'policy' && <LeavePolicyTab token={token!} canManage={can('leave.setup.manage')} onNotice={setNotice} />}
+          {tab === 'workflows' && <WorkflowsTab token={token!} canManage={can('leave.setup.manage')} onNotice={setNotice} />}
         </div>
       </div>
       {form && (

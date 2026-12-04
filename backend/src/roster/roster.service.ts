@@ -1,6 +1,7 @@
 import { BadRequestException, ForbiddenException, Injectable } from '@nestjs/common';
 import { Prisma, Role, RosterEntry, RosterState } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
+import { PermissionsService } from '../permissions/permissions.service';
 import { AuditService } from '../audit/audit.service';
 import { AuthUser } from '../common/current-user.decorator';
 import { AppEvents } from '../events/app-events';
@@ -10,7 +11,6 @@ import { dateToYmd, daysBetween, eachDay, localYmd, resolveTz, ymdToDate } from 
 import { ApprovalsQuery, DecideRosterDto, RosterChangeDto, RosterQuery, SaveRosterDto } from './dto';
 
 const STAFF: Role[] = [Role.ADMIN, Role.HR];
-const EDITORS: Role[] = [Role.ADMIN, Role.HR, Role.MANAGER, Role.SUPERVISOR];
 const MAX_VIEW_DAYS = 62;
 const MAX_REACH_DAYS = 366;
 
@@ -44,6 +44,7 @@ export class RosterService {
     private events: AppEvents,
     private employees: EmployeesService,
     private holidays: HolidaysService,
+    private permissions: PermissionsService,
   ) {}
 
   private async today() {
@@ -107,7 +108,7 @@ export class RosterService {
     }
     return {
       from: q.from, to: q.to, today,
-      canEdit: EDITORS.includes(actor.role),
+      canEdit: await this.permissions.has(actor.role, 'roster.edit'),
       pastApplies: STAFF.includes(actor.role),
       employees: emps.map((e) => ({
         id: e.id, name: e.user.name, employeeId: e.user.employeeId, role: e.user.role,
@@ -140,7 +141,7 @@ export class RosterService {
   // ---------------------------------------------------------------- save
 
   async save(actor: Actor, dto: SaveRosterDto) {
-    if (!EDITORS.includes(actor.role)) throw new ForbiddenException('You cannot change the roster');
+    if (!(await this.permissions.has(actor.role, 'roster.edit'))) throw new ForbiddenException('You cannot change the roster');
     const staff = STAFF.includes(actor.role);
     const today = await this.today();
     const reason = dto.reason ?? null;

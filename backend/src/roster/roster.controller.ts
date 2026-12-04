@@ -1,7 +1,6 @@
 import { Body, Controller, Get, Post, Put, Query, Req } from '@nestjs/common';
-import { Role } from '@prisma/client';
 import { Request } from 'express';
-import { Roles } from '../common/roles.decorator';
+import { Permission } from '../common/permissions';
 import { AuthUser, CurrentUser } from '../common/current-user.decorator';
 import { RosterService } from './roster.service';
 import { ApprovalsQuery, DecideRosterDto, RosterQuery, SaveRosterDto } from './dto';
@@ -16,25 +15,25 @@ export class RosterController {
     return this.roster.view(u, q);
   }
 
-  @Roles(Role.ADMIN, Role.HR, Role.MANAGER, Role.SUPERVISOR)
+  @Permission('roster.edit')
   @Put()
   save(@Body() dto: SaveRosterDto, @CurrentUser() u: AuthUser, @Req() r: Request) {
     return this.roster.save({ ...u, ip: r.ip }, dto);
   }
 
-  @Roles(Role.ADMIN, Role.HR)
+  @Permission('roster.approve')
   @Get('approvals')
   approvals(@Query() q: ApprovalsQuery) {
     return this.roster.approvals(q);
   }
 
-  @Roles(Role.ADMIN, Role.HR)
+  @Permission('roster.approve')
   @Get('approvals/count')
   count() {
     return this.roster.pendingCount();
   }
 
-  @Roles(Role.ADMIN, Role.HR)
+  @Permission('roster.approve')
   @Post('approvals/decide')
   decide(@Body() dto: DecideRosterDto, @CurrentUser() u: AuthUser, @Req() r: Request) {
     return this.roster.decide({ ...u, ip: r.ip }, dto);

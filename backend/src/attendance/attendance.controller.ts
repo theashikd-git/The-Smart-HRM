@@ -1,14 +1,11 @@
 import { Body, Controller, Get, Param, ParseIntPipe, Post, Query, Req } from '@nestjs/common';
-import { Role } from '@prisma/client';
 import { Request } from 'express';
 import { IsISO8601 } from 'class-validator';
-import { Roles } from '../common/roles.decorator';
+import { Permission } from '../common/permissions';
 import { AuthUser, CurrentUser } from '../common/current-user.decorator';
 import { AttendanceService } from './attendance.service';
 import { CreateCorrectionDto, DecideCorrectionDto, ListAttendanceQuery, ListCorrectionsQuery, MonthlyQuery, RecalculateDto } from './dto';
 
-const STAFF = [Role.ADMIN, Role.HR];
-const REQUESTERS = [Role.ADMIN, Role.HR, Role.MANAGER, Role.SUPERVISOR];
 
 class DateParam {
   @IsISO8601({ strict: true }, { message: 'Dates must be YYYY-MM-DD' }) date: string;
@@ -34,31 +31,31 @@ export class AttendanceController {
     return this.attendance.day(u, employeeId, q.date);
   }
 
-  @Roles(...STAFF)
+  @Permission('attendance.recalculate')
   @Post('recalculate')
   recalculate(@Body() dto: RecalculateDto, @CurrentUser() u: AuthUser, @Req() r: Request) {
     return this.attendance.recalculate(dto, u, r.ip);
   }
 
-  @Roles(...REQUESTERS)
+  @Permission('attendance.corrections')
   @Get('corrections')
   corrections(@CurrentUser() u: AuthUser, @Query() q: ListCorrectionsQuery) {
     return this.attendance.listCorrections(u, q.status);
   }
 
-  @Roles(...REQUESTERS)
+  @Permission('attendance.corrections')
   @Post('corrections')
   correct(@Body() dto: CreateCorrectionDto, @CurrentUser() u: AuthUser, @Req() r: Request) {
     return this.attendance.createCorrection(u, dto, r.ip);
   }
 
-  @Roles(...STAFF)
+  @Permission('attendance.approve')
   @Post('corrections/:id/approve')
   approve(@Param('id', ParseIntPipe) id: number, @Body() dto: DecideCorrectionDto, @CurrentUser() u: AuthUser, @Req() r: Request) {
     return this.attendance.decide(u, id, true, dto.note, r.ip);
   }
 
-  @Roles(...STAFF)
+  @Permission('attendance.approve')
   @Post('corrections/:id/reject')
   reject(@Param('id', ParseIntPipe) id: number, @Body() dto: DecideCorrectionDto, @CurrentUser() u: AuthUser, @Req() r: Request) {
     return this.attendance.decide(u, id, false, dto.note, r.ip);

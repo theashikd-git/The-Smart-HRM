@@ -4,6 +4,7 @@ import { Suspense, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, Role } from '@/lib/api';
 import { useAuth } from '@/store/auth';
+import { usePermissions } from '@/lib/permissions';
 import { Employee } from '@/lib/hr';
 import { EmployeeForm } from '@/components/employees/EmployeeForm';
 import { TempPassword } from '@/components/employees/TempPassword';
@@ -26,7 +27,8 @@ function NewEmployeePage() {
   // Users > Add user sends ?role=DIRECTOR (etc.) to start with that role
   const roleParam = useSearchParams().get('role');
   const presetRole = (['EMPLOYEE', 'SUPERVISOR', 'MANAGER', 'DIRECTOR'] as Role[]).find((x) => x === roleParam);
-  const canManage = user?.role === 'HR' || user?.role === 'ADMIN';
+  const { can } = usePermissions();
+  const canManage = can('employees.create');
   const next = useQuery({
     queryKey: ['employees', 'next-id', formKey],
     queryFn: () => api<{ employeeId: string }>('/employees/next-id', { token }),

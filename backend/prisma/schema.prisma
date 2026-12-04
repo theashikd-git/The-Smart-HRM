@@ -585,3 +585,17 @@ model RosterEntry {
   @@index([date])
   @@index([state])
 }
+
+// ---------------------------------------------------------------------------
+// Roles & Permissions: what each role may do. Only changes from the built-in
+// defaults (backend/src/common/permissions.ts) are stored here.
+// ---------------------------------------------------------------------------
+model RolePermission {
+  role        Role
+  permission  String
+  allowed     Boolean
+  updatedAt   DateTime @updatedAt
+  updatedById Int?
+
+  @@id([role, permission])
+}

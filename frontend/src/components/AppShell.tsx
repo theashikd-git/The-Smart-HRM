@@ -3,7 +3,8 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { useAuth } from '@/store/auth';
-import { ROLE_INFO } from '@/lib/nav';
+import { navFor, ROLE_INFO } from '@/lib/nav';
+import { usePermissions } from '@/lib/permissions';
 import { Logo } from './Logo';
 import { ForcePasswordChange } from './ForcePasswordChange';
 
@@ -18,6 +19,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const { ready, token, user, logout } = useAuth();
   const [menuOpen, setMenuOpen] = useState(false);
+  const { can } = usePermissions();
 
   useEffect(() => {
     if (ready && !token) router.replace('/login');
@@ -36,7 +38,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }, [logout, router]);
 
   if (!ready || !token || !user) return null;
-  const info = ROLE_INFO[user.role];
+  const info = { ...ROLE_INFO[user.role], nav: navFor(user.role, can) };
   // the longest matching link wins, so /roster/approvals marks Roster Approvals, not Duty Roster
   const current = info.nav
     .filter((n) => n.href && (pathname === n.href || pathname.startsWith(`${n.href}/`)))

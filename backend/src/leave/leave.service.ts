@@ -360,11 +360,11 @@ export class LeaveService {
     return (await this.shape([after], actor))[0];
   }
 
-  /** HR/Admin (anyone) and Manager (own department) cancel directly. A reason is needed once it was approved. */
+  /** Roles with leave.cancel cancel directly: HR/Admin anyone, others only people they can see. A reason is needed once it was approved. */
   async cancel(actor: AuthUser, id: number, reason: string | null | undefined, ip?: string) {
     const r = await this.get(id);
-    if (!(STAFF.includes(actor.role) || actor.role === Role.MANAGER)) throw new ForbiddenException('Only HR, Admin or a Manager can cancel leave directly');
-    if (actor.role === Role.MANAGER) await this.visible(actor, r.employeeId);
+    // who may cancel is the leave.cancel permission (checked on the route); outside HR/Admin only within their own scope
+    if (!STAFF.includes(actor.role)) await this.visible(actor, r.employeeId);
     if (r.status === LeaveStatus.CANCELLED || r.status === LeaveStatus.REJECTED) throw new BadRequestException(`This request is already ${r.status.toLowerCase()}`);
     if (r.status === LeaveStatus.APPROVED && !reason) throw new BadRequestException('Give a reason for cancelling approved leave');
     const wasApproved = r.status === LeaveStatus.APPROVED;

@@ -10,7 +10,7 @@ Next.js 14 + TypeScript + Tailwind + React Query + Zustand + Recharts (frontend)
 
 ## Rules
 - **No Docker.** Do not add docker-compose.yml, Dockerfiles or .dockerignore files, and do not mention Docker in code or docs. The project runs with only Node.js and PostgreSQL installed locally.
-- Enforce role-based access in the backend, never only in the UI.
+- Enforce role-based access in the backend, never only in the UI. Protect routes with `@Permission('module.action')` (catalog and defaults in `backend/src/common/permissions.ts`); new protected actions need a catalog entry. Administrators always hold every permission.
 - Roles: Employee, Supervisor, Manager, HR/Admin, Director (read-only, hospital-wide).
 - Logins: HR/Admin sign in with email, everyone else with Employee ID. A new employee's first password is their Employee ID; every new or reset account must change its password at first sign-in (backend guard). Only an Administrator creates or changes Administrator accounts (Users & Roles).
 - A Supervisor must not view or act on a Manager's data. Leave on behalf only within the actor's own department.

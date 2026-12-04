@@ -5,6 +5,7 @@ import { FormEvent, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { useAuth } from '@/store/auth';
+import { usePermissions } from '@/lib/permissions';
 import { Employee } from '@/lib/hr';
 import { EmployeeForm } from '@/components/employees/EmployeeForm';
 import { EmployeeDetails } from '@/components/employees/EmployeeDetails';
@@ -19,7 +20,8 @@ export default function EmployeePage() {
   const [resigning, setResigning] = useState(false);
   const [notice, setNotice] = useState<Notice>(null);
   const [temp, setTemp] = useState<string | null>(null);
-  const canManage = user?.role === 'HR' || user?.role === 'ADMIN';
+  const { can } = usePermissions();
+  const canManage = can('employees.edit');
 
   const q = useQuery({ queryKey: ['employee', id], queryFn: () => api<Employee>(`/employees/${id}`, { token }), enabled: !!token });
   const refresh = () => {

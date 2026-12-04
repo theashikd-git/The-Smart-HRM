@@ -158,6 +158,16 @@ Per module, tasks are grouped Database → Backend → Frontend → Roles. Tasks
 - [x] Employee login ignores leading zeros (18 finds 018)
 - [x] Devices → Employees tab shows how many device users are not in HRM, with an Import button
 
+## Change request: Roles & Permissions (owner request, 2026-12-02)
+- [x] `RolePermission` table (migration `20261202090000_role_permissions`) stores only changes from the built-in defaults; defaults equal the access each role had before
+- [x] 29 permissions across Dashboard, Employees, Users & Roles, Organization, Shifts, Holidays, Devices, Attendance, Leave and Duty Roster (`backend/src/common/permissions.ts`)
+- [x] Every protected route uses `@Permission(...)`, checked by a global guard; roster editing and direct leave cancel follow the same permissions
+- [x] Administrators always hold every permission; "Change role permissions" is Administrator-only (no lock-out)
+- [x] `GET /permissions/me`, `GET/PUT /permissions`, `POST /permissions/reset`; changes audited (`PERMISSIONS_CHANGED`, `PERMISSIONS_RESET`)
+- [x] Roles & Permissions screen (Admin): checkbox matrix per role, save, reset to defaults, marks changes from default
+- [x] Menu and buttons follow the permissions (a role given a screen gets it in its menu)
+- [x] Data scope unchanged: department limits, Supervisor never sees a Manager, Employees only themselves
+
 ## Later modules (build order, tasks TBD until each starts)
 - [x] 1. Org Structure (Departments, Designations, Shifts), 2026-11-28
 - [x] 2. Employees, 2026-11-28

@@ -3,6 +3,7 @@ import { FormEvent, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { useAuth } from '@/store/auth';
+import { usePermissions } from '@/lib/permissions';
 import { Company, DAYS, Department, Designation, Employee, Ref } from '@/lib/hr';
 import { Badge, btnDanger, btnPrimary, btnSecondary, EmptyState, errText, Field, inputCls, Modal, Notice, NoticeBar, PageHeader, Tabs } from '@/components/ui';
 
@@ -12,7 +13,8 @@ export default function OrganizationPage() {
   const { token, user } = useAuth();
   const [tab, setTab] = useState<Tab>('departments');
   const [notice, setNotice] = useState<Notice>(null);
-  const canManage = user?.role === 'HR' || user?.role === 'ADMIN';
+  const { can } = usePermissions();
+  const canManage = can('organization.manage');
 
   return (
     <div className="space-y-5">
@@ -33,7 +35,7 @@ export default function OrganizationPage() {
         <div className="p-5">
           {tab === 'departments' && <Departments token={token!} canManage={canManage} onNotice={setNotice} />}
           {tab === 'designations' && <Designations token={token!} canManage={canManage} onNotice={setNotice} />}
-          {tab === 'company' && <CompanyForm token={token!} canEdit={user?.role === 'ADMIN'} onNotice={setNotice} />}
+          {tab === 'company' && <CompanyForm token={token!} canEdit={can('company.edit')} onNotice={setNotice} />}
         </div>
       </div>
     </div>

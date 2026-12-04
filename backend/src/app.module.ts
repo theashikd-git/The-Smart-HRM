@@ -19,9 +19,11 @@ import { HealthController } from './health.controller';
 import { DevicesModule } from './devices/devices.module';
 import { DashboardModule } from './dashboard/dashboard.module';
 import { UsersModule } from './users/users.module';
+import { PermissionsModule } from './permissions/permissions.module';
+import { PermissionsGuard } from './permissions/permissions.guard';
 
 @Module({
-  imports: [ConfigModule.forRoot({ isGlobal: true }), PrismaModule, AuditModule, EventsModule, AuthModule, DevicesModule, OrganizationModule, ShiftsModule, EmployeesModule, HolidaysModule, AttendanceModule, LeaveModule, RosterModule, DashboardModule, UsersModule],
+  imports: [ConfigModule.forRoot({ isGlobal: true }), PrismaModule, AuditModule, PermissionsModule, EventsModule, AuthModule, DevicesModule, OrganizationModule, ShiftsModule, EmployeesModule, HolidaysModule, AttendanceModule, LeaveModule, RosterModule, DashboardModule, UsersModule],
   controllers: [HealthController],
   providers: [
     // Global guards: every route needs a valid JWT unless marked @Public(),
@@ -29,6 +31,8 @@ import { UsersModule } from './users/users.module';
     { provide: APP_GUARD, useClass: JwtAuthGuard },
     { provide: APP_GUARD, useClass: TemporaryPasswordGuard },
     { provide: APP_GUARD, useClass: RolesGuard },
+    // @Permission(...): what each role may do, configurable on Roles & Permissions
+    { provide: APP_GUARD, useClass: PermissionsGuard },
   ],
 })
 export class AppModule {}

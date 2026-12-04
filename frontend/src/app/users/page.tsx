@@ -5,6 +5,7 @@ import { FormEvent, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, Role } from '@/lib/api';
 import { useAuth } from '@/store/auth';
+import { usePermissions } from '@/lib/permissions';
 import { Employee } from '@/lib/hr';
 import { ROLE_INFO } from '@/lib/nav';
 import { TempPassword } from '@/components/employees/TempPassword';
@@ -31,7 +32,9 @@ export default function UsersPage() {
   const [editing, setEditing] = useState<UserRow | null>(null);
   const [temp, setTemp] = useState<Temp | null>(null);
   const [notice, setNotice] = useState<Notice>(null);
-  const canManage = user?.role === 'HR' || user?.role === 'ADMIN';
+  const { can } = usePermissions();
+  const canView = can('users.view');
+  const canManage = can('users.manage');
   const isAdmin = user?.role === 'ADMIN';
 
   const qs = new URLSearchParams();
@@ -40,7 +43,7 @@ export default function UsersPage() {
   const list = useQuery({
     queryKey: ['users', role, search],
     queryFn: () => api<UserRow[]>(`/users?${qs}`, { token }),
-    enabled: canManage,
+    enabled: canView,
   });
   const reset = useMutation({
     mutationFn: (u: UserRow) => api<{ temporaryPassword: string; message: string }>(`/users/${u.id}/reset-password`, { token, method: 'POST' }),
@@ -52,17 +55,17 @@ export default function UsersPage() {
     onError: (e) => setNotice({ ok: false, text: errText(e) }),
   });
 
-  if (!canManage) return <EmptyState title="No access" text="Only HR and Administrators manage user accounts." />;
+  if (!canView) return <EmptyState title="No access" text="Your role does not have permission to view user accounts." />;
   const rows = Array.isArray(list.data) ? list.data : [];
   // HR cannot change Administrator accounts (also enforced by the server)
-  const canEdit = (u: UserRow) => u.id !== user!.id && (isAdmin || u.role !== 'ADMIN');
+  const canEdit = (u: UserRow) => canManage && u.id !== user!.id && (isAdmin || u.role !== 'ADMIN');
 
   return (
     <div className="space-y-5">
       <PageHeader
         title="Users & Roles"
         text="Every login account and its role. Everyone gets a temporary password and must set their own at first sign-in."
-        actions={<button className={btnPrimary} onClick={() => setAdding(true)}>+ Add user</button>}
+        actions={canManage && <button className={btnPrimary} onClick={() => setAdding(true)}>+ Add user</button>}
       />
       {notice && <NoticeBar notice={notice} onClose={() => setNotice(null)} />}
       {temp && <TempPassword name={temp.name} employeeId={temp.login} password={temp.password} adminLogin={temp.adminLogin} />}

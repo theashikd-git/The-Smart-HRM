@@ -3,7 +3,7 @@ import { FormEvent, useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, ApiError } from '@/lib/api';
 import { useAuth } from '@/store/auth';
-import { canOpen } from '@/lib/nav';
+import { usePermissions } from '@/lib/permissions';
 import {
   ACTION_LABELS,
   ActionResult,
@@ -32,9 +32,10 @@ export default function DevicesPage() {
   const [editing, setEditing] = useState<Device | 'new' | null>(null);
   const [notice, setNotice] = useState<Notice>(null);
 
-  const allowed = !!user && canOpen(user.role, '/devices');
-  const canManage = user?.role === 'HR' || user?.role === 'ADMIN';
-  const isAdmin = user?.role === 'ADMIN';
+  const { can } = usePermissions();
+  const allowed = !!user && can('devices.view');
+  const canManage = can('devices.manage');
+  const isAdmin = can('devices.delete'); // remove devices
 
   const settings = useQuery({
     queryKey: ['device-settings'],
@@ -57,7 +58,7 @@ export default function DevicesPage() {
 
   if (!user) return null;
   if (!allowed) {
-    return <EmptyState title="No access" text="Devices are managed by HR and Administrators." />;
+    return <EmptyState title="No access" text="Your role does not have permission to view devices." />;
   }
 
   const deviceList: Device[] = Array.isArray(devices.data) ? devices.data : [];

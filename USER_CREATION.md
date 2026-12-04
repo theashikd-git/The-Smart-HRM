@@ -58,6 +58,9 @@ Each endpoint only accepts its own kind: an HR/Admin account cannot sign in on t
 - **Delete:** there is no user delete. Accounts are deactivated (or the employee resigned) so history and the audit log stay intact.
 - **Audit log:** `EMPLOYEE_CREATED`, `USER_CREATED`, `USER_UPDATED`, `LOGIN`, `LOGIN_FAILED`, `PASSWORD_CHANGED`, `PASSWORD_RESET`.
 
+## 4b. Permissions
+What each role may do is set on **Roles & Permissions** (Administrator only) and enforced by `PermissionsGuard` with `@Permission('module.action')` on every protected route. The catalog and defaults are in `backend/src/common/permissions.ts`; changes are stored in `RolePermission`. Administrators always hold every permission.
+
 ## 5. Key files
 
 | What | File |

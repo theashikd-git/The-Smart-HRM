@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { useAuth } from '@/store/auth';
+import { usePermissions } from '@/lib/permissions';
 import { Department, Employee, LEAVE_CATEGORY_LABEL, ROLE_LABEL } from '@/lib/hr';
 import { Badge, btnPrimary, EmptyState, errText, inputCls, NoticeBar, PageHeader } from '@/components/ui';
 
@@ -16,7 +17,8 @@ export default function EmployeesPage() {
   const [search, setSearch] = useState('');
   const [dept, setDept] = useState('');
   const [status, setStatus] = useState<Status>('ACTIVE');
-  const canManage = user?.role === 'HR' || user?.role === 'ADMIN';
+  const { can } = usePermissions();
+  const canManage = can('employees.create');
   const team = user?.role === 'MANAGER' || user?.role === 'SUPERVISOR';
 
   const depts = useQuery({ queryKey: ['departments'], queryFn: () => api<Department[]>('/departments', { token }), enabled: !!token });

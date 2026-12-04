@@ -1,15 +1,12 @@
 import { Body, Controller, Get, Param, ParseIntPipe, Patch, Post, Put, Query, Req } from '@nestjs/common';
-import { Role } from '@prisma/client';
 import { Request } from 'express';
 import { IsISO8601, IsOptional } from 'class-validator';
-import { Roles } from '../common/roles.decorator';
+import { Permission } from '../common/permissions';
 import { AuthUser, CurrentUser } from '../common/current-user.decorator';
 import { LeaveService } from './leave.service';
 import { LeaveSetupService } from './leave-setup.service';
 import { BalanceQuery, CreateLeaveRequestDto, LeaveTypeDto, ListLeaveQuery, NoteDto, SavePoliciesDto, SaveWorkflowDto, UpdateLeaveTypeDto } from './dto';
 
-const STAFF = [Role.ADMIN, Role.HR];
-const VIEW_SETUP = [Role.ADMIN, Role.HR, Role.DIRECTOR];
 
 class DayQuery {
   @IsOptional() @IsISO8601({ strict: true }) date?: string;
@@ -45,7 +42,7 @@ export class LeaveController {
     return this.leave.requestCancel(u, id, dto.note, r.ip);
   }
 
-  @Roles(Role.ADMIN, Role.HR, Role.MANAGER)
+  @Permission('leave.cancel')
   @Post('requests/:id/cancel')
   cancel(@CurrentUser() u: AuthUser, @Param('id', ParseIntPipe) id: number, @Body() dto: NoteDto, @Req() r: Request) {
     return this.leave.cancel(u, id, dto.note, r.ip);
@@ -67,37 +64,37 @@ export class LeaveController {
     return this.setup.types();
   }
 
-  @Roles(...STAFF)
+  @Permission('leave.setup.manage')
   @Post('types')
   createType(@CurrentUser() u: AuthUser, @Body() dto: LeaveTypeDto, @Req() r: Request) {
     return this.setup.createType(dto, { userId: u.id, ip: r.ip });
   }
 
-  @Roles(...STAFF)
+  @Permission('leave.setup.manage')
   @Patch('types/:id')
   updateType(@CurrentUser() u: AuthUser, @Param('id', ParseIntPipe) id: number, @Body() dto: UpdateLeaveTypeDto, @Req() r: Request) {
     return this.setup.updateType(id, dto, { userId: u.id, ip: r.ip });
   }
 
-  @Roles(...VIEW_SETUP)
+  @Permission('leave.setup.view')
   @Get('policies')
   policies() {
     return this.setup.policies();
   }
 
-  @Roles(...STAFF)
+  @Permission('leave.setup.manage')
   @Put('policies')
   savePolicies(@CurrentUser() u: AuthUser, @Body() dto: SavePoliciesDto, @Req() r: Request) {
     return this.setup.savePolicies(dto, { userId: u.id, ip: r.ip });
   }
 
-  @Roles(...VIEW_SETUP)
+  @Permission('leave.setup.view')
   @Get('workflows')
   workflows() {
     return this.setup.workflows();
   }
 
-  @Roles(...STAFF)
+  @Permission('leave.setup.manage')
   @Put('workflows/:departmentId')
   saveWorkflow(@CurrentUser() u: AuthUser, @Param('departmentId', ParseIntPipe) id: number, @Body() dto: SaveWorkflowDto, @Req() r: Request) {
     return this.setup.saveWorkflow(id, dto, { userId: u.id, ip: r.ip });

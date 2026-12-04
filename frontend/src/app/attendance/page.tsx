@@ -3,6 +3,7 @@ import { FormEvent, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { useAuth } from '@/store/auth';
+import { usePermissions } from '@/lib/permissions';
 import { Department, Employee } from '@/lib/hr';
 import {
   AttendanceList, AttendanceRow, AttendanceStatus, clockOn, Correction, CorrectionStatus, dayLabel, DayDetail, localToday, mins, Monthly,
@@ -22,7 +23,8 @@ export default function AttendancePage() {
   const { token, user } = useAuth();
   const role = user?.role;
   const isStaff = role === 'HR' || role === 'ADMIN';
-  const canRequest = isStaff || role === 'MANAGER' || role === 'SUPERVISOR';
+  const { can } = usePermissions();
+  const canRequest = can('attendance.corrections');
   const isSelf = role === 'EMPLOYEE';
   const [tab, setTab] = useState<Tab>('report');
   const [notice, setNotice] = useState<Notice>(null);
@@ -38,7 +40,7 @@ export default function AttendancePage() {
     { id: 'overtime', label: 'Overtime' },
   ];
   if (canRequest) tabs.push({ id: 'corrections', label: 'Corrections' });
-  if (isStaff || role === 'DIRECTOR') tabs.push({ id: 'policies', label: 'Policies' });
+  if (can('attendancePolicies.view')) tabs.push({ id: 'policies', label: 'Policies' });
 
   const refresh = () => {
     qc.invalidateQueries({ queryKey: ['attendance'] });
@@ -56,7 +58,7 @@ export default function AttendancePage() {
           actions={
             <>
               {canRequest && <button className={btnSecondary} onClick={() => setCorrect({})}>+ Correction</button>}
-              {isStaff && <button className={btnSecondary} onClick={() => setRecalc(true)}>Recalculate</button>}
+              {can('attendance.recalculate') && <button className={btnSecondary} onClick={() => setRecalc(true)}>Recalculate</button>}
             </>
           }
         />
@@ -70,8 +72,8 @@ export default function AttendancePage() {
           {tab === 'absent' && <DailyList token={token!} view="absent" isSelf={isSelf} canCorrect={canRequest} onCorrect={setCorrect} />}
           {tab === 'overtime' && <DailyList token={token!} view="overtime" isSelf={isSelf} canCorrect={canRequest} onCorrect={setCorrect} />}
           {tab === 'monthly' && <MonthlyView token={token!} isSelf={isSelf} />}
-          {tab === 'corrections' && <Corrections token={token!} isStaff={isStaff} onNotice={setNotice} onChanged={refresh} />}
-          {tab === 'policies' && <PoliciesTab token={token!} canManage={isStaff} onNotice={setNotice} />}
+          {tab === 'corrections' && <Corrections token={token!} isStaff={can('attendance.approve')} onNotice={setNotice} onChanged={refresh} />}
+          {tab === 'policies' && <PoliciesTab token={token!} canManage={can('attendancePolicies.manage')} onNotice={setNotice} />}
         </div>
       </div>
 

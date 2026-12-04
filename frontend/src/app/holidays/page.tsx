@@ -3,6 +3,7 @@ import { FormEvent, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { useAuth } from '@/store/auth';
+import { usePermissions } from '@/lib/permissions';
 import { Holiday, HOLIDAY_TYPE_LABEL, HolidayType, holidayRange, todayYmd } from '@/lib/holidays';
 import { Badge, btnDanger, btnPrimary, btnSecondary, EmptyState, errText, Field, inputCls, Modal, Notice, NoticeBar, PageHeader } from '@/components/ui';
 
@@ -12,7 +13,8 @@ export default function HolidaysPage() {
   const [year, setYear] = useState(new Date().getFullYear());
   const [editing, setEditing] = useState<Holiday | 'new' | null>(null);
   const [notice, setNotice] = useState<Notice>(null);
-  const canManage = user?.role === 'HR' || user?.role === 'ADMIN';
+  const { can } = usePermissions();
+  const canManage = can('holidays.manage');
   const list = useQuery({ queryKey: ['holidays', year], queryFn: () => api<Holiday[]>(`/holidays?year=${year}`, { token }), enabled: !!token });
   const del = useMutation({
     mutationFn: (h: Holiday) => api<{ message: string }>(`/holidays/${h.id}`, { token, method: 'DELETE' }),

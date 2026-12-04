@@ -3,6 +3,7 @@ import { FormEvent, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { useAuth } from '@/store/auth';
+import { usePermissions } from '@/lib/permissions';
 import { DAYS, Department, hours, Shift, ShiftType } from '@/lib/hr';
 import { Badge, btnDanger, btnPrimary, btnSecondary, EmptyState, errText, Field, inputCls, Modal, Notice, NoticeBar, PageHeader } from '@/components/ui';
 
@@ -11,7 +12,8 @@ export default function ShiftsPage() {
   const qc = useQueryClient();
   const [editing, setEditing] = useState<Shift | 'new' | null>(null);
   const [notice, setNotice] = useState<Notice>(null);
-  const canManage = user?.role === 'HR' || user?.role === 'ADMIN';
+  const { can } = usePermissions();
+  const canManage = can('shifts.manage');
   const list = useQuery({ queryKey: ['shifts'], queryFn: () => api<Shift[]>('/shifts', { token }), enabled: !!token });
   const del = useMutation({
     mutationFn: (s: Shift) => api<{ message: string }>(`/shifts/${s.id}`, { token, method: 'DELETE' }),

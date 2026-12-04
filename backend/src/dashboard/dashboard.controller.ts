@@ -1,6 +1,5 @@
 import { Controller, Get } from '@nestjs/common';
-import { Role } from '@prisma/client';
-import { Roles } from '../common/roles.decorator';
+import { Permission } from '../common/permissions';
 import { AuthUser, CurrentUser } from '../common/current-user.decorator';
 import { DashboardService } from './dashboard.service';
 
@@ -10,14 +9,14 @@ export class DashboardController {
   constructor(private dashboard: DashboardService) {}
 
   /** Today at a glance: hospital-wide for HR/Admin/Director, own department for Manager/Supervisor. */
-  @Roles(Role.ADMIN, Role.HR, Role.DIRECTOR, Role.MANAGER, Role.SUPERVISOR)
+  @Permission('dashboard.overview')
   @Get('overview')
   overview(@CurrentUser() u: AuthUser) {
     return this.dashboard.overview(u);
   }
 
   /** Trends and breakdowns for hospital oversight. */
-  @Roles(Role.ADMIN, Role.HR, Role.DIRECTOR)
+  @Permission('dashboard.analytics')
   @Get('analytics')
   analytics(@CurrentUser() u: AuthUser) {
     return this.dashboard.analytics(u);
