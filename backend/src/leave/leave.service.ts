@@ -235,10 +235,11 @@ export class LeaveService {
     const days = await this.countDays(e.id, start, end, part, type.kind);
     if (!days) throw new BadRequestException('Those dates are all weekly off days or holidays');
 
-    const overlap = await this.prisma.leaveRequest.findFirst({
+    // every overlapping request must be checked: a day can already hold a morning and an afternoon half
+    const overlaps = await this.prisma.leaveRequest.findMany({
       where: { employeeId: e.id, status: { in: [LeaveStatus.PENDING, LeaveStatus.APPROVED] }, startDate: { lte: ymdToDate(end) }, endDate: { gte: ymdToDate(start) } },
     });
-    if (overlap) {
+    for (const overlap of overlaps) {
       const halves = part !== DayPart.FULL && overlap.dayPart !== DayPart.FULL && overlap.dayPart !== part;
       if (!halves) throw new ConflictException(`This overlaps another leave request (${dateToYmd(overlap.startDate)} to ${dateToYmd(overlap.endDate)})`);
     }
@@ -364,7 +365,13 @@ export class LeaveService {
   async cancel(actor: AuthUser, id: number, reason: string | null | undefined, ip?: string) {
     const r = await this.get(id);
     // who may cancel is the leave.cancel permission (checked on the route); outside HR/Admin only within their own scope
-    if (!STAFF.includes(actor.role)) await this.visible(actor, r.employeeId);
+    if (!STAFF.includes(actor.role)) {
+      await this.visible(actor, r.employeeId);
+      // a Manager's own approved leave goes through Request cancel, like everyone else's
+      if (r.employee.userId === actor.id && r.status === LeaveStatus.APPROVED) {
+        throw new ForbiddenException('Use Request cancel for your own approved leave');
+      }
+    }
     if (r.status === LeaveStatus.CANCELLED || r.status === LeaveStatus.REJECTED) throw new BadRequestException(`This request is already ${r.status.toLowerCase()}`);
     if (r.status === LeaveStatus.APPROVED && !reason) throw new BadRequestException('Give a reason for cancelling approved leave');
     const wasApproved = r.status === LeaveStatus.APPROVED;

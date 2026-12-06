@@ -453,11 +453,26 @@ export class AttendanceService implements OnApplicationBootstrap, OnModuleDestro
     if (!c) throw new NotFoundException('Correction not found');
     if (c.status !== 'PENDING') throw new BadRequestException(`This correction was already ${c.status.toLowerCase()}`);
     if (!approve && !note) throw new BadRequestException('Give a reason for rejecting');
-    if (approve) await this.apply(c);
-    const after = await this.prisma.attendanceCorrection.update({
-      where: { id },
+    if (!STAFF.includes(actor.role)) {
+      // a role given attendance.approve decides only inside its own scope, and never on its own request
+      await this.visibleEmployee(actor, c.employeeId);
+      if (c.requestedById === actor.id) throw new ForbiddenException('You cannot decide on a correction you asked for');
+    }
+    // claim the correction first, so a double click or two approvers never apply it twice
+    const claimed = await this.prisma.attendanceCorrection.updateMany({
+      where: { id, status: 'PENDING' },
       data: { status: approve ? 'APPROVED' : 'REJECTED', decidedById: actor.id, decidedAt: new Date(), decisionNote: note ?? null },
     });
+    if (!claimed.count) throw new BadRequestException('This correction was already decided');
+    if (approve) {
+      try {
+        await this.apply(c);
+      } catch (err) {
+        await this.prisma.attendanceCorrection.update({ where: { id }, data: { status: 'PENDING', decidedById: null, decidedAt: null, decisionNote: null } });
+        throw err;
+      }
+    }
+    const after = await this.prisma.attendanceCorrection.findUniqueOrThrow({ where: { id } });
     await this.audit.log({
       userId: actor.id, action: approve ? 'ATTENDANCE_CORRECTION_APPROVED' : 'ATTENDANCE_CORRECTION_REJECTED', entity: 'Attendance', ip,
       details: { id, employeeId: c.employeeId, date: dateToYmd(c.date), note: note ?? null },

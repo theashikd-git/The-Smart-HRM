@@ -138,6 +138,27 @@ export class EmployeesService {
 
   // ------------------------------------------------------------- changes
 
+  /**
+   * Loads an employee the actor may change: inside the actor's data scope, and
+   * never an Administrator's profile unless the actor is an Administrator
+   * (only an Administrator changes Administrator accounts).
+   */
+  private async target<T extends Prisma.EmployeeInclude>(id: number, actor: AuthUser, include: T) {
+    const e = await this.prisma.employee.findFirst({ where: { AND: [{ id }, await this.scope(actor)] }, include });
+    if (!e) throw new NotFoundException('Employee not found');
+    const u = await this.prisma.user.findUnique({ where: { id: e.userId }, select: { role: true } });
+    if (u?.role === Role.ADMIN && actor.role !== Role.ADMIN) {
+      throw new ForbiddenException('Only an Administrator can change an Administrator account');
+    }
+    return e as Prisma.EmployeeGetPayload<{ include: T }>;
+  }
+
+  /** At least one active Administrator must remain. */
+  private async assertNotLastAdmin(userId: number) {
+    const others = await this.prisma.user.count({ where: { role: Role.ADMIN, isActive: true, id: { not: userId } } });
+    if (others === 0) throw new BadRequestException('At least one active Administrator must remain');
+  }
+
   async create(dto: CreateEmployeeDto, actor: AuthUser, ip?: string) {
     await this.checkLinks(dto);
     const employeeId = dto.employeeId ?? (await this.nextId()).employeeId;
@@ -198,8 +219,13 @@ export class EmployeesService {
   }
 
   async update(id: number, dto: UpdateEmployeeDto, actor: AuthUser, ip?: string) {
-    const before = await this.prisma.employee.findUnique({ where: { id }, include: INCLUDE });
-    if (!before) throw new NotFoundException('Employee not found');
+    const before = await this.target(id, actor, INCLUDE);
+    if (dto.role !== undefined && dto.role !== before.user.role) {
+      if (before.userId === actor.id) throw new BadRequestException('You cannot change your own role');
+      if (before.user.role === Role.ADMIN || before.user.role === Role.HR) {
+        throw new BadRequestException(`${before.user.name} has ${before.user.role} access: change it on Users & Roles`);
+      }
+    }
     const dept = dto.departmentId === undefined ? before.departmentId : dto.departmentId;
     const desig = dto.designationId === undefined ? before.designationId : dto.designationId;
     await this.checkLinks(
@@ -270,10 +296,10 @@ export class EmployeesService {
   }
 
   async resign(id: number, dto: ResignDto, actor: AuthUser, ip?: string) {
-    const e = await this.prisma.employee.findUnique({ where: { id }, include: { user: true } });
-    if (!e) throw new NotFoundException('Employee not found');
+    const e = await this.target(id, actor, { user: true });
     if (e.status === 'RESIGNED') throw new ConflictException('Employee has already resigned');
     if (e.userId === actor.id) throw new ForbiddenException('You cannot resign your own account');
+    if (e.user.role === Role.ADMIN && e.user.isActive) await this.assertNotLastAdmin(e.userId);
     await this.prisma.$transaction([
       this.prisma.employee.update({ where: { id }, data: { status: 'RESIGNED', resignedDate: day(dto.resignedDate)!, resignReason: dto.reason } }),
       this.prisma.user.update({ where: { id: e.userId }, data: { isActive: false } }), // login stops working
@@ -284,8 +310,7 @@ export class EmployeesService {
   }
 
   async reactivate(id: number, actor: AuthUser, ip?: string) {
-    const e = await this.prisma.employee.findUnique({ where: { id }, include: { user: true } });
-    if (!e) throw new NotFoundException('Employee not found');
+    const e = await this.target(id, actor, { user: true });
     if (e.status === 'ACTIVE') throw new ConflictException('Employee is already active');
     await this.prisma.$transaction([
       this.prisma.employee.update({ where: { id }, data: { status: 'ACTIVE', resignedDate: null, resignReason: null } }),
@@ -297,8 +322,8 @@ export class EmployeesService {
   }
 
   async resetPassword(id: number, actor: AuthUser, ip?: string) {
-    const e = await this.prisma.employee.findUnique({ where: { id }, include: { user: true } });
-    if (!e) throw new NotFoundException('Employee not found');
+    const e = await this.target(id, actor, { user: true });
+    if (e.userId === actor.id) throw new BadRequestException('Use Change password for your own account');
     const temp = temporaryPassword();
     await this.prisma.user.update({ where: { id: e.userId }, data: { passwordHash: await bcrypt.hash(temp, 10), mustChangePassword: true } });
     await this.audit.log({ userId: actor.id, action: 'PASSWORD_RESET', entity: 'User', ip, details: { userId: e.userId, employeeId: e.user.employeeId } });

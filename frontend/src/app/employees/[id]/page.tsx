@@ -21,7 +21,7 @@ export default function EmployeePage() {
   const [notice, setNotice] = useState<Notice>(null);
   const [temp, setTemp] = useState<string | null>(null);
   const { can } = usePermissions();
-  const canManage = can('employees.edit');
+  const canEdit = can('employees.edit');
 
   const q = useQuery({ queryKey: ['employee', id], queryFn: () => api<Employee>(`/employees/${id}`, { token }), enabled: !!token });
   const refresh = () => {
@@ -41,6 +41,13 @@ export default function EmployeePage() {
   if (q.isError) return <NoticeBar notice={{ ok: false, text: `Could not load the employee: ${errText(q.error)}` }} />;
   if (!q.data) return <p className="text-sm text-slate-500">Loading…</p>;
   const e = q.data;
+  // each button follows its own permission; nobody resets or resigns themselves, and only an
+  // Administrator changes an Administrator (the backend enforces the same rules)
+  const self = e.userId === user?.id;
+  const protectedAdmin = e.role === 'ADMIN' && user?.role !== 'ADMIN';
+  const canReset = can('employees.resetPassword') && !self && !protectedAdmin;
+  const canResign = can('employees.resign') && !self && !protectedAdmin;
+  const canManage = (canEdit && !protectedAdmin) || canReset || canResign;
 
   if (editing) {
     return (
@@ -69,19 +76,21 @@ export default function EmployeePage() {
         actions={
           canManage && (
             <>
-              <button className={btnPrimary} onClick={() => setEditing(true)}>Edit</button>
-              <button
-                className={btnSecondary}
-                disabled={act.isPending}
-                onClick={() => window.confirm(`Give ${e.name} a new temporary password?`) && act.mutate('reset-password')}
-              >
-                Reset password
-              </button>
-              {e.status === 'ACTIVE' ? (
+              {canEdit && !protectedAdmin && <button className={btnPrimary} onClick={() => setEditing(true)}>Edit</button>}
+              {canReset && (
+                <button
+                  className={btnSecondary}
+                  disabled={act.isPending}
+                  onClick={() => window.confirm(`Give ${e.name} a new temporary password?`) && act.mutate('reset-password')}
+                >
+                  Reset password
+                </button>
+              )}
+              {canResign && (e.status === 'ACTIVE' ? (
                 <button className={btnDanger} onClick={() => setResigning(true)}>Resign</button>
               ) : (
                 <button className={btnSecondary} disabled={act.isPending} onClick={() => act.mutate('reactivate')}>Reinstate</button>
-              )}
+              ))}
             </>
           )
         }
