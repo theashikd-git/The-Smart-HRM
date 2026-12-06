@@ -3,7 +3,8 @@ import * as bcrypt from 'bcryptjs';
 
 const prisma = new PrismaClient();
 
-// Demo accounts for testing only. Change or remove before real use.
+// Demo accounts for development and the e2e tests only. They are created only
+// when asked for (SEED_DEMO=1); turn them off with `npm run demo:remove`.
 export const DEMO_PASSWORD = 'Password@123';
 
 const demoUsers: {
@@ -21,6 +22,10 @@ const demoUsers: {
 ];
 
 async function main() {
+  if (process.env.SEED_DEMO !== '1') {
+    console.log('No demo users created. Run with SEED_DEMO=1 to add them (development and e2e tests only).');
+    return;
+  }
   const passwordHash = await bcrypt.hash(DEMO_PASSWORD, 10);
   for (const u of demoUsers) {
     const where = u.email ? { email: u.email } : { employeeId: u.employeeId! };

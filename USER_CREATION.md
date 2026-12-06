@@ -86,3 +86,6 @@ What each role may do is set on **Roles & Permissions** (Administrator only) and
 3. Add it to `@Roles(...)` on the controllers it may use, and to the visibility rules in services (e.g. `EmployeesService.scope`).
 4. Frontend: add it to `Role` in `lib/api.ts`, a menu and label in `ROLE_INFO` (`lib/nav.ts`), and the role lists in `app/users/page.tsx`.
 5. Pick or build its dashboard in `app/dashboard/page.tsx`.
+
+## Demo users
+The seed script creates six demo accounts only when `SEED_DEMO=1` is set (development and e2e tests). `npm run demo:remove` turns them off (login disabled, demo employees resigned, audited, devices untouched), following the rule that users are turned off, never deleted. The first real Administrator comes from `npm run admin:access -- <email> "Full Name"`.

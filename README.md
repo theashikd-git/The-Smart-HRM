@@ -37,7 +37,7 @@ Open `backend/.env` and check `DATABASE_URL` matches your database, and set `JWT
 
 The frontend needs no setup when the API runs on port 4000. Otherwise copy `frontend/.env.local.example` to `frontend/.env.local` and edit it.
 
-## 3. Install, migrate and seed the demo users
+## 3. Install and migrate
 Still inside `backend`:
 
 ```
@@ -46,7 +46,7 @@ npx prisma migrate deploy
 npm run db:seed
 ```
 
-`migrate deploy` creates the tables. `db:seed` adds the demo users (safe to run again; it never overwrites existing users).
+`migrate deploy` creates the tables. `db:seed` adds demo users only when `SEED_DEMO=1` is set (see Demo users below); it never overwrites existing users. For real use, create the first Administrator with `npm run admin:access`.
 
 ## 4. Run the backend
 ```
@@ -65,7 +65,7 @@ npm run dev
 Open http://localhost:3000.
 
 ## Demo users
-All demo accounts use the password `Password@123`. Change or remove them before real use.
+Demo users are for development and the e2e tests only. They are created only when asked for: from `backend` run `SEED_DEMO=1 npm run db:seed` (PowerShell: `$env:SEED_DEMO='1'; npm run db:seed`). They all use the password `Password@123`. A plain `npm run db:seed` creates none.
 
 | Login tab | Sign in with | Role |
 |---|---|---|
@@ -76,7 +76,9 @@ All demo accounts use the password `Password@123`. Change or remove them before 
 | Employee Login | `003` | Supervisor |
 | Employee Login | `004` | Employee |
 
-**Locked out of Administrator?** From `backend` run `npm run admin:access -- admin@hrm.local` (or a new email plus "Full Name" to create another Administrator). It prints a temporary password that must be changed at first sign-in, and writes the action to the audit log.
+**Remove them before real use:** from `backend` run `npm run demo:remove`. It turns the six accounts off (login disabled, the four demo employees marked resigned) instead of deleting them, so their history stays. It leaves the devices alone and refuses to run unless another active Administrator exists. On this server they were turned off on 2026-12-06.
+
+**First Administrator / locked out?** From `backend` run `npm run admin:access -- you@example.com "Full Name"`. It creates the Administrator (or gives an existing one a new password) and prints a temporary password that must be changed at first sign-in, and writes the action to the audit log.
 
 HR and Admin log in with email and password. Everyone else logs in with Employee ID and password. Each portal opens on its own **Dashboard** (HR/Admin, Director, Manager/Supervisor, Employee).
 
@@ -117,7 +119,7 @@ From `backend`: stop `npm run start:dev`, then run `npm install`, `npx prisma mi
 From `frontend`: stop `npm run dev`, run `npm install`, then `npm run dev`. If the screen looks stale, delete the `frontend/.next` folder once and start again.
 
 ## Tests
-With the database seeded, from `backend`: `npm run test:e2e`. It runs the login checks (every role, wrong passwords, role separation, change password, audit log) and the device checks (add/edit/remove, roles, test connection, push employees, sync punches without duplicates, offline device, audit log), plus organization, shift and employee checks (roles, temporary password, resign). Devices run against the mock driver and a simulated ZKTeco terminal on localhost. It restores the demo password and removes its own test data afterwards.
+The e2e tests sign in as the demo users, so run them only on a development database seeded with `SEED_DEMO=1` (not on the live server, where the demo users are turned off). Then, from `backend`: `npm run test:e2e`. It runs the login checks (every role, wrong passwords, role separation, change password, audit log) and the device checks (add/edit/remove, roles, test connection, push employees, sync punches without duplicates, offline device, audit log), plus organization, shift and employee checks (roles, temporary password, resign). Devices run against the mock driver and a simulated ZKTeco terminal on localhost. It restores the demo password and removes its own test data afterwards.
 
 ## Project documents
 `plan.md` (scope and plan), `task.md` (tasks per module), `tracker.md` (progress log), `AGENTS.md` (rules for contributors and AI agents), `AI_WORKFLOW.md`.

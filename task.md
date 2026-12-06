@@ -6,7 +6,8 @@ Per module, tasks are grouped Database → Backend → Frontend → Roles. Tasks
 **Database**
 - [x] PostgreSQL setup via local install (`.env` + Prisma migrations), no Docker
 - [x] Prisma schema: `User` (role enum, employee ID, email, password hash), `AuditLog`
-- [x] Initial migration and demo-user seed (6 users)
+- [x] Initial migration and demo-user seed (6 users; since 2026-12-06 only with SEED_DEMO=1)
+- [x] Demo users turned off on the live server (`npm run demo:remove`), seed no longer creates them by default
 
 **Backend**
 - [x] NestJS app (global `/api` prefix, validation, CORS, health check)
