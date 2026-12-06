@@ -20,6 +20,8 @@ task.md — Detailed implementation tasks.
 tracker.md — Development progress history.
 AGENTS.md — Project-specific development instructions.
 AI_WORKFLOW.md — AI collaboration and development rules.
+README.md — Setup, run, demo users and test instructions.
+USER_CREATION.md — How logins, roles and permissions work in the code.
 Approved proposal PDF — Functional requirements and business rules.
 
 Keep these documents consistent with the actual project implementation.
@@ -201,3 +203,6 @@ Build Smart HRM systematically, preserve existing functionality, follow approved
 - 2026-12-01 Attendance Report PDF: filters From/To/Department/Employee; at most 2,000 records per report with a visible warning when cut off; A4 portrait PDF built in the browser with jsPDF (Helvetica, so Bangla text does not render); Print and Download PDF share one builder; no company logo yet because Organization > Company has no logo field.
 - 2026-12-02 Roles & Permissions: an Administrator sets per role what it may view and do in each module; enforced in the backend; Administrators always keep every permission; defaults equal the earlier fixed access.
 - 2026-12-06 Demo users: the six seed accounts are turned off on the live server (not deleted, history kept); the seed creates them only with SEED_DEMO=1, for development and e2e tests.
+- 2026-12-06 Administrator access: `npm run admin:access -- <email> "Full Name"` creates the first real Administrator or gives an existing one a new temporary password (changed at first sign-in, audited).
+- 2026-12-06 Users & Roles: Add user has no username field, only Role, Full name and Email; emails are stored trimmed and lower-case, with a warning for common domain typos; HR/Admin accounts always keep an email.
+- 2026-12-06 Role and scope rules: only an Administrator acts on an Administrator (account or employee profile); every employee action follows the actor's department scope; nobody changes their own role, resets their own password or resigns themselves; the last active Administrator stays; attendance corrections are applied once and never decided by the person who asked; a day holds at most a morning and an afternoon half-day leave; employee page buttons follow their own permissions.

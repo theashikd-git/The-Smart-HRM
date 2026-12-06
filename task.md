@@ -25,7 +25,7 @@ Per module, tasks are grouped Database → Backend → Frontend → Roles. Tasks
 **Roles**
 - [x] Roles: Employee, Supervisor, Manager, HR, Admin, Director
 - [x] Role-specific portal shell (navigation per role) with change password
-- [ ] Per-role module screens (added by later modules)
+- [x] Per-role module screens (added by Modules 1-8; menus follow Roles & Permissions since 2026-12-02)
 
 ## Change request — Remove Docker (owner request, 2026-11-18)
 - [x] Delete docker-compose.yml, backend/frontend Dockerfiles and .dockerignore files
@@ -45,7 +45,7 @@ Per module, tasks are grouped Database → Backend → Frontend → Roles. Tasks
 - [x] Push one employee, bulk sync all, delete from device, clear fingerprint templates
 - [x] Sync history, recent punches, audit log entries (`DEVICE_*`)
 - [x] e2e device checks (32) in mock mode
-- [ ] Verify the real driver on a physical uFace 800 Plus
+- [x] Verify the real driver on a physical uFace 800 Plus (real mode in use with the hospital terminal since 2026-11-30: punches pulled, employees pushed, device users imported)
 
 **Frontend**
 - [x] Portal layout fixed: sidebar + top bar aligned, mobile menu
@@ -153,6 +153,9 @@ Per module, tasks are grouped Database → Backend → Frontend → Roles. Tasks
 - [x] Users & Roles screen (HR/Admin menu): list, filters, Add user, Edit, Reset password, temporary password shown once
 - [x] Add user with Director/Manager/Supervisor/Employee opens Add employee with that role selected
 - [x] Employee form leaves HR/Admin access of a linked employee unchanged
+- [x] No username field: Add user asks only Role, Full name and Email (HR/Admin sign in with the email; other roles go to Add employee, where the Employee ID is the sign-in name)
+- [x] Fix (2026-12-06): emails trimmed and lower-cased on save and at Administrator Login; warning for common domain typos (gmali.com, hotmial.com, ...) before saving
+- [x] Fix (2026-12-06): an HR/Admin account can never lose its email (checked in the backend); an Employee ID login's email can be cleared; Edit with no changes says nothing was saved
 
 ## Change request: device users can sign in (owner report, 2026-11-30)
 - [x] Import from Device: people on the terminal without an HRM employee become employees with a login (Employee ID = device user ID, first password = Employee ID, forced change); earlier punches linked; nothing written to the device; audited (`EMPLOYEES_IMPORTED`)
@@ -168,6 +171,18 @@ Per module, tasks are grouped Database → Backend → Frontend → Roles. Tasks
 - [x] Roles & Permissions screen (Admin): checkbox matrix per role, save, reset to defaults, marks changes from default
 - [x] Menu and buttons follow the permissions (a role given a screen gets it in its menu)
 - [x] Data scope unchanged: department limits, Supervisor never sees a Manager, Employees only themselves
+
+## Change request: Administrator access (owner request, 2026-12-06)
+- [x] `npm run admin:access -- <email> "Full Name"` creates the first Administrator, or gives an existing Administrator a new temporary password (must be changed at first sign-in); refuses non-Administrator accounts; audited
+- [x] Demo users off on the live server (`npm run demo:remove`, see Module 0); the real Administrator signs in with their own email
+
+## Bug fixes: roles, scoping and approvals (2026-12-06)
+- [x] Only an Administrator can edit, reset the password of, resign or reinstate an Administrator's employee profile; HR gets 403 (backend) and the buttons are hidden
+- [x] Employee edit, resign, reinstate and reset password follow the actor's data scope (department; a Supervisor never a Manager), not only the employee list
+- [x] Nobody changes their own role, resets their own password (use Change password) or resigns themselves; HR/Admin roles are changed only on Users & Roles; the last active Administrator cannot be resigned
+- [x] Attendance corrections: a role given `attendance.approve` decides only inside its own scope and never on its own request; a correction is claimed before it is applied, so a double click or two approvers cannot apply it twice (put back to pending if applying fails)
+- [x] Leave: the overlap check looks at every overlapping request, so a third half day on a day that already has a morning and an afternoon half is refused; a Manager cancels their own approved leave through Request cancel like everyone else
+- [x] Employee page: Edit, Reset password and Resign/Reinstate each follow their own permission (`employees.edit`, `employees.resetPassword`, `employees.resign`)
 
 ## Later modules (build order, tasks TBD until each starts)
 - [x] 1. Org Structure (Departments, Designations, Shifts), 2026-11-28

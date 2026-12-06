@@ -1,6 +1,6 @@
 # Smart HRM — How Users Are Created
 
-This describes the code in this repository as of 2026-11-30. Keep it in step with `task.md` when login or role rules change.
+This describes the code in this repository as of 2026-12-06. Keep it in step with `task.md` when login or role rules change.
 
 ## Owner-confirmed rules (2026-11-30)
 - The Director role is `DIRECTOR` (not `MANAGING_DIRECTOR`).
@@ -39,22 +39,23 @@ Each endpoint only accepts its own kind: an HR/Admin account cannot sign in on t
 ### B. Users & Roles screen → Add user
 `POST /api/users` (ADMIN, HR). Screen: `frontend/src/app/users/page.tsx`.
 
-- **HR or Administrator**: either a new account (full name + email) or **give an existing employee this access** (`employeeRecordId`). A linked employee keeps their profile and from then on signs in with the email on the Administrator Login tab. A generated temporary password is shown once.
+- **HR or Administrator**: the form asks only Role, Full name and Email (there is no username: the email is the sign-in name). Either a new account (full name + email) or **give an existing employee this access** (`employeeRecordId`). A linked employee keeps their profile and from then on signs in with the email on the Administrator Login tab. A generated temporary password is shown once.
 - **Director, Manager, Supervisor or Employee**: the dialog has no username or password fields; it opens **Add employee** with that role already selected (`/employees/new?role=DIRECTOR`), because these roles need an employee profile (department, shift, device).
-- Only an Administrator can create Administrator accounts (HR gets 403). Duplicate email gives 409.
+- Only an Administrator can create Administrator accounts (HR gets 403). Duplicate email gives 409. Emails are stored trimmed and lower-case (Administrator Login lower-cases too), and the screen warns about common domain typos such as `gmali.com` before saving.
 
 ### C. Import from device
 `POST /api/devices/:id/users/import` (ADMIN, HR), button **Import N from device** on Devices → Employees tab. Everyone stored on the terminal who is not an employee in HRM yet becomes an employee with a login: Employee ID = the device user ID padded to 3 digits (`18` → `018`), first password = that Employee ID, `mustChangePassword = true`, role Employee, name from the device, hired date = their first punch. Nothing is written to the device (fingerprints and faces stay). Their earlier punches are linked and attendance is worked out again. Optional body `{ deviceUserIds: ["131"] }` imports only those. Device IDs that are not numbers only are skipped. Sign-in ignores leading zeros, so `18` also finds `018`.
 
 ### D. Reset password
-- `POST /api/employees/:id/reset-password` (ADMIN, HR) and `POST /api/users/:id/reset-password` (ADMIN, HR; HR cannot reset an Administrator, nobody resets their own) set a random temporary password with `mustChangePassword = true`, shown once.
+- `POST /api/employees/:id/reset-password` (permission `employees.resetPassword`; never your own account, and only an Administrator resets an Administrator's profile) and `POST /api/users/:id/reset-password` (ADMIN, HR; HR cannot reset an Administrator, nobody resets their own) set a random temporary password with `mustChangePassword = true`, shown once.
 - No self-healing is needed: an employee cannot exist without a login (see section 1).
 
 ## 4. After creation
 
 - **First login:** while `mustChangePassword` is true, `TemporaryPasswordGuard` (global, backend) answers 403 on every route except `GET /api/auth/me` and `POST /api/auth/change-password`; the portal shows only the "Set your own password" screen. The new password must be at least 8 characters, differ from the current one, and not be the Employee ID. Success clears the flag.
 - **Session:** the JWT carries `sub` and `role` and expires after `JWT_EXPIRES_IN` (default 8h). Every request reloads the user from the database, so deactivation or a role change takes effect at once.
-- **Edit a user** (`PATCH /api/users/:id`, ADMIN, HR): name, email, role, active. Rules: HR cannot touch Administrator accounts or grant ADMIN; nobody changes their own role or deactivates themselves; the last active Administrator stays; accounts without an employee profile can only be HR/Admin; people with an employee profile are deactivated with **Resign** on the employee page (so attendance and devices stay in step). Employee ID roles can also be changed on the employee form.
+- **Edit a user** (`PATCH /api/users/:id`, ADMIN, HR): name, email, role, active. Rules: HR cannot touch Administrator accounts or grant ADMIN; HR/Admin accounts must keep an email (an Employee ID login's email can be cleared); nobody changes their own role or deactivates themselves; the last active Administrator stays; accounts without an employee profile can only be HR/Admin; people with an employee profile are deactivated with **Resign** on the employee page (so attendance and devices stay in step). Employee ID roles can also be changed on the employee form, but not your own role, and HR/Admin access only on Users & Roles.
+- **Employee profile actions** (edit, resign, reinstate, reset password): each follows its own permission and the actor's data scope (department; a Supervisor never sees a Manager). Only an Administrator acts on an Administrator's profile; nobody resigns or resets themselves; the last active Administrator cannot be resigned. The employee page shows only the buttons the user may use.
 - **Delete:** there is no user delete. Accounts are deactivated (or the employee resigned) so history and the audit log stay intact.
 - **Audit log:** `EMPLOYEE_CREATED`, `USER_CREATED`, `USER_UPDATED`, `LOGIN`, `LOGIN_FAILED`, `PASSWORD_CHANGED`, `PASSWORD_RESET`.
 
@@ -72,7 +73,7 @@ What each role may do is set on **Roles & Permissions** (Administrator only) and
 | Temporary password generator | `backend/src/common/passwords.ts` |
 | Login, change password | `backend/src/auth/auth.service.ts` |
 | First-login guard | `backend/src/common/temp-password.guard.ts` |
-| Role check | `backend/src/common/roles.guard.ts` + `@Roles()` |
+| Permission check | `backend/src/permissions/permissions.guard.ts` + `@Permission()`, catalog in `backend/src/common/permissions.ts` |
 | Users & Roles screen | `frontend/src/app/users/page.tsx` |
 | Add employee (role preset) | `frontend/src/app/employees/new/page.tsx`, `frontend/src/components/employees/EmployeeForm.tsx` |
 | Forced password change screen | `frontend/src/components/ForcePasswordChange.tsx` (shown by `AppShell.tsx`) |
@@ -83,9 +84,9 @@ What each role may do is set on **Roles & Permissions** (Administrator only) and
 
 1. Add the role to `enum Role` in `schema.prisma` and run a migration (`npx prisma migrate dev --name ...` while developing, `prisma migrate deploy` on the machine).
 2. Decide the login kind: Employee ID login → add it to `EMPLOYEE_ID_ROLES` in `users/dto.ts` and `EMPLOYEE_ROLES` in `employees/dto.ts` (and `ROLES` in `EmployeeForm.tsx`); staff login → add it to `EMAIL_ROLES` and `ADMIN_ROLES` in `auth/auth.service.ts`.
-3. Add it to `@Roles(...)` on the controllers it may use, and to the visibility rules in services (e.g. `EmployeesService.scope`).
+3. Give it default permissions in `backend/src/common/permissions.ts` (the routes use `@Permission(...)`), and to the visibility rules in services (e.g. `EmployeesService.scope`).
 4. Frontend: add it to `Role` in `lib/api.ts`, a menu and label in `ROLE_INFO` (`lib/nav.ts`), and the role lists in `app/users/page.tsx`.
 5. Pick or build its dashboard in `app/dashboard/page.tsx`.
 
 ## Demo users
-The seed script creates six demo accounts only when `SEED_DEMO=1` is set (development and e2e tests). `npm run demo:remove` turns them off (login disabled, demo employees resigned, audited, devices untouched), following the rule that users are turned off, never deleted. The first real Administrator comes from `npm run admin:access -- <email> "Full Name"`.
+The seed script creates six demo accounts only when `SEED_DEMO=1` is set (development and e2e tests). `npm run demo:remove` turns them off (login disabled, demo employees resigned, audited, devices untouched), following the rule that users are turned off, never deleted. The first real Administrator comes from `npm run admin:access -- <email> "Full Name"`, which also gives an existing Administrator a new temporary password if they are locked out.
