@@ -114,6 +114,10 @@ export class UsersService {
         throw new BadRequestException('HR and Administrator accounts need an email to sign in');
       }
     }
+    // HR/Admin sign in with their email, so it cannot be removed from them
+    const finalRole = dto.role ?? before.role;
+    const finalEmail = dto.email === undefined ? before.email : dto.email;
+    if (isEmailRole(finalRole) && !finalEmail) throw new BadRequestException('HR and Administrator accounts need an email to sign in');
     if (dto.isActive === false && id === actor.id) throw new BadRequestException('You cannot deactivate your own account');
     if (before.role === Role.ADMIN && before.isActive && ((roleChanged && dto.role !== Role.ADMIN) || dto.isActive === false)) {
       await this.assertNotLastAdmin(id);

@@ -8,7 +8,7 @@ export const EMAIL_ROLES = [Role.HR, Role.ADMIN] as const;
 /** Roles that sign in with an Employee ID; they are created through Add employee. */
 export const EMPLOYEE_ID_ROLES = [Role.EMPLOYEE, Role.SUPERVISOR, Role.MANAGER, Role.DIRECTOR] as const;
 
-const lower = () => Transform(({ value }) => (typeof value === 'string' ? value.trim().toLowerCase() : value));
+const lower = () => Transform(({ value }) => (typeof value === 'string' ? value.trim().toLowerCase() || null : value));
 
 /**
  * Create an HR or Administrator login. Either a new standalone account (name +
@@ -25,7 +25,8 @@ export class CreateUserDto {
 
 export class UpdateUserDto {
   @IsOptional() @CleanName() @IsString() @IsNotEmpty() @MaxLength(100) name?: string;
-  @IsOptional() @lower() @IsEmail() @MaxLength(200) email?: string;
+  /** null or "" removes the email (only for Employee ID logins). */
+  @IsOptional() @lower() @IsEmail() @MaxLength(200) email?: string | null;
   @IsOptional() @IsIn(Object.values(Role)) role?: Role;
   @IsOptional() @IsBoolean() isActive?: boolean;
 }

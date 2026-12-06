@@ -267,9 +267,18 @@ function EditUser({ token, target, isAdmin, onClose, onSaved }: {
     setError('');
     const body: Record<string, unknown> = {};
     if (name !== target.name) body.name = name;
-    if (email && email !== (target.email ?? '')) body.email = email;
+    const newEmail = email.trim().toLowerCase();
+    if (!newEmail && isEmailRole(role)) {
+      setBusy(false);
+      return setError('HR and Administrator accounts need an email to sign in.');
+    }
+    if (newEmail !== (target.email ?? '')) body.email = newEmail || null; // empty clears it (Employee ID logins only)
     if (role !== target.role) body.role = role;
     if (!target.employee && isActive !== target.isActive) body.isActive = isActive;
+    if (!Object.keys(body).length) {
+      setBusy(false);
+      return setError('Nothing changed, so nothing was saved.');
+    }
     try {
       onSaved(await api<UserRow>(`/users/${target.id}`, { token, method: 'PATCH', body }));
     } catch (err) {
