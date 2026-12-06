@@ -21,6 +21,16 @@ const ALL_ROLES: Role[] = ['ADMIN', 'HR', 'DIRECTOR', 'MANAGER', 'SUPERVISOR', '
 const EMAIL_ROLES: Role[] = ['ADMIN', 'HR'];
 const isEmailRole = (r: Role) => EMAIL_ROLES.includes(r);
 const filterCls = 'rounded-md border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100';
+/** Catches common typos in email domains (gmali.com, gmial.com, ...), since the email is the sign-in name. */
+const DOMAIN_TYPOS: Record<string, string> = {
+  'gmali.com': 'gmail.com', 'gmial.com': 'gmail.com', 'gamil.com': 'gmail.com', 'gnail.com': 'gmail.com', 'gmail.co': 'gmail.com', 'gmai.com': 'gmail.com',
+  'hotmial.com': 'hotmail.com', 'hotmal.com': 'hotmail.com', 'yaho.com': 'yahoo.com', 'yahooo.com': 'yahoo.com', 'outlok.com': 'outlook.com',
+};
+function confirmEmail(email: string) {
+  const domain = email.trim().toLowerCase().split('@')[1] ?? '';
+  const fix = DOMAIN_TYPOS[domain];
+  return !fix || window.confirm(`"${domain}" looks like a typo for "${fix}". This email is used to sign in. Save it anyway?`);
+}
 type Temp = { name: string; login: string; password: string; adminLogin: boolean };
 
 export default function UsersPage() {
@@ -191,6 +201,7 @@ function AddUser({ token, isAdmin, onClose, onSaved }: {
   async function submit(e: FormEvent) {
     e.preventDefault();
     if (!emailRole) return router.push(`/employees/new?role=${role}`);
+    if (!confirmEmail(email)) return;
     setBusy(true);
     setError('');
     try {
@@ -272,6 +283,7 @@ function EditUser({ token, target, isAdmin, onClose, onSaved }: {
       setBusy(false);
       return setError('HR and Administrator accounts need an email to sign in.');
     }
+    if (newEmail && newEmail !== (target.email ?? '') && !confirmEmail(newEmail)) { setBusy(false); return; }
     if (newEmail !== (target.email ?? '')) body.email = newEmail || null; // empty clears it (Employee ID logins only)
     if (role !== target.role) body.role = role;
     if (!target.employee && isActive !== target.isActive) body.isActive = isActive;
@@ -292,7 +304,7 @@ function EditUser({ token, target, isAdmin, onClose, onSaved }: {
     <Modal title={`Edit ${target.name}`} onClose={onClose}>
       <form onSubmit={submit} className="grid gap-4">
         <Field label="Full name *"><input required maxLength={100} value={name} onChange={(e) => setName(e.target.value)} className={inputCls} /></Field>
-        <Field label="Role *" hint={target.employee ? 'HR and Administrator sign in with email; the other roles with their Employee ID.' : undefined}>
+        <Field label="Role *" hint={target.employee ? (isEmailRole(role) && !isEmailRole(target.role) ? 'They will sign in on the Administrator Login tab with this email and their current password (use Reset password to give them a new one).' : 'HR and Administrator sign in with email; the other roles with their Employee ID.') : undefined}>
           <select value={role} onChange={(e) => setRole(e.target.value as Role)} className={inputCls}>
             {roles.map((r) => <option key={r} value={r}>{ROLE_INFO[r].label}</option>)}
           </select>
