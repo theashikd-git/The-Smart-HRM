@@ -76,6 +76,8 @@ All demo accounts use the password `Password@123`. Change or remove them before 
 | Employee Login | `003` | Supervisor |
 | Employee Login | `004` | Employee |
 
+**Locked out of Administrator?** From `backend` run `npm run admin:access -- admin@hrm.local` (or a new email plus "Full Name" to create another Administrator). It prints a temporary password that must be changed at first sign-in, and writes the action to the audit log.
+
 HR and Admin log in with email and password. Everyone else logs in with Employee ID and password. Each portal opens on its own **Dashboard** (HR/Admin, Director, Manager/Supervisor, Employee).
 
 ## Employees, Organization and Shifts

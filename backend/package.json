@@ -13,6 +13,7 @@
     "test:e2e": "ts-node test/auth.e2e.ts && ts-node test/zk-driver.e2e.ts && ts-node test/devices.e2e.ts && ts-node test/devices-real.e2e.ts && ts-node test/hr.e2e.ts && ts-node test/holidays.e2e.ts && ts-node test/attendance.e2e.ts && ts-node test/policies.e2e.ts && ts-node test/leave.e2e.ts && ts-node test/roster.e2e.ts && ts-node test/dashboard.e2e.ts",
     "test:devices": "ts-node test/zk-driver.e2e.ts && ts-node test/devices.e2e.ts && ts-node test/devices-real.e2e.ts",
     "device:probe": "ts-node scripts/device-probe.ts",
+    "admin:access": "ts-node scripts/admin-access.ts",
     "test:hr": "ts-node test/hr.e2e.ts",
     "test:holidays": "ts-node test/holidays.e2e.ts",
     "test:attendance": "ts-node test/attendance.e2e.ts && ts-node test/policies.e2e.ts",
