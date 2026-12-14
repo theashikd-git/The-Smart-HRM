@@ -184,6 +184,14 @@ Per module, tasks are grouped Database → Backend → Frontend → Roles. Tasks
 - [x] Leave: the overlap check looks at every overlapping request, so a third half day on a day that already has a morning and an afternoon half is refused; a Manager cancels their own approved leave through Request cancel like everyone else
 - [x] Employee page: Edit, Reset password and Resign/Reinstate each follow their own permission (`employees.edit`, `employees.resetPassword`, `employees.resign`)
 
+## Module 9: Reports & Activity Log (2026-12-14, owner report "Reports not active")
+- [x] Reports menu item was "Soon" because the screen did not exist; it now opens `/reports` for HR, Administrator and Director (permission `reports.view`, can be given to Manager/Supervisor on Roles & Permissions, who then only see their own department)
+- [x] Backend `GET /reports/attendance` (per-employee totals for up to 366 days: present, late, absent, policy absent, on leave, holiday, weekly off, missing punch, worked, late minutes, overtime; grand totals), `GET /reports/leave` (requests that overlap the period, filters type/status, totals per leave type), `GET /reports/employees` (staff list without salary or private fields, headcount per department, joined/left in a period); all use the same employee scope as the rest of the system; at most 5,000 rows with a cut-off warning
+- [x] Reports screen: three tabs, filters (dates, department, search, leave type/status, employee status), summary tiles, Export CSV (Excel-friendly UTF-8) and Print (letterhead, A4, menus hidden)
+- [x] Audit Log screen `/audit` (permission `audit.view`, Administrator by default): filters by date (hospital time zone), action and search; 50 per page; details expand; Export CSV of the whole filtered log (up to 10,000 entries) and Print; backend `GET /audit`, `GET /audit/actions`
+- [x] No database change (no migration)
+- [x] e2e checks (25), `npm run test:reports`
+
 ## Later modules (build order, tasks TBD until each starts)
 - [x] 1. Org Structure (Departments, Designations, Shifts), 2026-11-28
 - [x] 2. Employees, 2026-11-28
@@ -193,7 +201,7 @@ Per module, tasks are grouped Database → Backend → Frontend → Roles. Tasks
 - [x] 6. Leave Management, 2026-11-28
 - [x] 7. Duty Roster + approval workflow, 2026-11-28
 - [x] 8. Dashboard, 2026-11-30
-- [ ] 9. Reports & Activity Log
+- [x] 9. Reports & Activity Log, 2026-12-14
 - [ ] 10. Search, Director oversight, polish
 - [ ] 11. Testing and final README review
 

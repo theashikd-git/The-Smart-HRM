@@ -97,6 +97,9 @@ Managers and Supervisors see their own department under **My Team** (a Superviso
 ## Attendance Report (PDF)
 Attendance > Attendance Report: pick From, To, Department and Employee (Search and Status narrow it further). **Download PDF** saves `attendance-report-YYYY-MM-DD.pdf`; **Print** opens the same A4 portrait PDF in a new tab with the print dialog (if the browser blocks the tab, the file is downloaded instead). The PDF has the company letterhead (name, address, phone, email from Organization > Company), one section per employee with a totals line, policy absent days merged in by date, an Overall Summary when more than one employee is included, and "Page X of Y" on every page. A report holds at most 2,000 records; when there are more, the screen and the PDF both say so. The PDF uses Helvetica, so Bangla text does not print.
 
+## Reports and Audit Log
+**Reports** (HR, Administrator and Director; other roles if given `reports.view` on Roles & Permissions, limited to their department): Attendance Summary (totals per employee for any period up to a year), Leave Report (requests in the period with totals per leave type) and Employee Report (staff list, headcount per department, who joined or left in a period). Each has **Export CSV** (opens in Excel) and **Print** (with the company letterhead). **Audit Log** (Administrator; others if given `audit.view`) lists every sign-in, change and approval, with date, action and search filters, Export CSV and Print.
+
 ## Biometric device (fingerprint)
 Sign in as HR or Admin and open **Devices** in the menu. Add a device with its IP address and port (ZKTeco default 4370), then use **Test connection**, **Send all employees** and **Sync from device**. Director can view devices read-only; only Admin can remove a device.
 

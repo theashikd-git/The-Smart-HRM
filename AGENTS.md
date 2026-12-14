@@ -19,7 +19,8 @@ Next.js 14 + TypeScript + Tailwind + React Query + Zustand (frontend; charts in 
 - Approvals must be safe to repeat: claim the record before applying it, and nobody decides on their own request.
 - All device calls go through `ZktecoClient`; the real ZKTeco TCP driver is the default (`DEVICE_MODE=real`); the mock driver is an explicit opt-in (`DEVICE_MODE=mock`) for demos and tests. Queue device commands.
 - Device or sync failure must never break the rest of the system.
-- Log security-relevant and data-changing actions to the audit log.
+- Log security-relevant and data-changing actions to the audit log. The Audit Log screen (`/audit`, permission `audit.view`) reads it; new actions appear in its filter automatically.
+- Reports (`/reports`, permission `reports.view`) are read-only and always go through `EmployeesService.scope()`; never return salary or private fields from a report.
 - Build one module at a time in the order in `task.md`; within a module: Database → Backend → Frontend → Roles.
 - Out of scope: payroll, native mobile app, multi-vendor devices, multi-hospital.
 

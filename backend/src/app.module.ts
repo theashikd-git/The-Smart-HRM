@@ -18,12 +18,13 @@ import { EmployeesModule } from './employees/employees.module';
 import { HealthController } from './health.controller';
 import { DevicesModule } from './devices/devices.module';
 import { DashboardModule } from './dashboard/dashboard.module';
+import { ReportsModule } from './reports/reports.module';
 import { UsersModule } from './users/users.module';
 import { PermissionsModule } from './permissions/permissions.module';
 import { PermissionsGuard } from './permissions/permissions.guard';
 
 @Module({
-  imports: [ConfigModule.forRoot({ isGlobal: true }), PrismaModule, AuditModule, PermissionsModule, EventsModule, AuthModule, DevicesModule, OrganizationModule, ShiftsModule, EmployeesModule, HolidaysModule, AttendanceModule, LeaveModule, RosterModule, DashboardModule, UsersModule],
+  imports: [ConfigModule.forRoot({ isGlobal: true }), PrismaModule, AuditModule, PermissionsModule, EventsModule, AuthModule, DevicesModule, OrganizationModule, ShiftsModule, EmployeesModule, HolidaysModule, AttendanceModule, LeaveModule, RosterModule, DashboardModule, ReportsModule, UsersModule],
   controllers: [HealthController],
   providers: [
     // Global guards: every route needs a valid JWT unless marked @Public(),

@@ -39,7 +39,7 @@ export const ROLE_INFO: Record<Role, { label: string; blurb: string; nav: NavIte
       { label: 'Leave', href: '/leave' },
       { label: 'Duty Roster', href: '/roster' },
       { label: 'Roster Approvals', href: '/roster/approvals', perm: 'roster.approve' },
-      { label: 'Reports' },
+      { label: 'Reports', href: '/reports', perm: 'reports.view' },
     ],
   },
   ADMIN: {
@@ -58,8 +58,8 @@ export const ROLE_INFO: Record<Role, { label: string; blurb: string; nav: NavIte
       { label: 'Leave', href: '/leave' },
       { label: 'Duty Roster', href: '/roster' },
       { label: 'Roster Approvals', href: '/roster/approvals', perm: 'roster.approve' },
-      { label: 'Reports' },
-      { label: 'Audit Log' },
+      { label: 'Reports', href: '/reports', perm: 'reports.view' },
+      { label: 'Audit Log', href: '/audit', perm: 'audit.view' },
     ],
   },
   DIRECTOR: {
@@ -74,6 +74,7 @@ export const ROLE_INFO: Record<Role, { label: string; blurb: string; nav: NavIte
       { label: 'Attendance', href: '/attendance' },
       { label: 'Leave', href: '/leave' },
       { label: 'Duty Roster', href: '/roster' },
+      { label: 'Reports', href: '/reports', perm: 'reports.view' },
     ],
   },
 };
@@ -86,6 +87,8 @@ const GRANTABLE: NavItem[] = [
   { label: 'Shifts', href: '/shifts', perm: 'shifts.view' },
   { label: 'Devices', href: '/devices', perm: 'devices.view' },
   { label: 'Roster Approvals', href: '/roster/approvals', perm: 'roster.approve' },
+  { label: 'Reports', href: '/reports', perm: 'reports.view' },
+  { label: 'Audit Log', href: '/audit', perm: 'audit.view' },
 ];
 
 /**

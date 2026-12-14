@@ -61,6 +61,9 @@ export const PERMISSIONS: PermissionDef[] = [
 
   { key: 'roster.edit', module: 'Duty Roster', label: 'Plan the duty roster', defaults: [A, H, M, S] },
   { key: 'roster.approve', module: 'Duty Roster', label: 'Approve past-date roster changes', defaults: [A, H] },
+
+  { key: 'reports.view', module: 'Reports', label: 'View reports (attendance, leave, employees)', description: 'Managers/Supervisors only see their department', defaults: [A, H, D] },
+  { key: 'audit.view', module: 'Reports', label: 'View the activity (audit) log', defaults: [A] },
 ];
 
 export const PERMISSION_KEYS = new Set(PERMISSIONS.map((p) => p.key));
