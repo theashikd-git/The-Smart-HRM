@@ -154,12 +154,16 @@ export class ReportsService {
 
   // ------------------------------------------------------------ employees
 
-  /** Staff list with headcount per department, and who joined or left in the period. */
+  /**
+   * Staff list with headcount per department, and who joined or left in the period.
+   * The Status filter narrows the list only: the headcount always counts active and resigned
+   * staff, so "Left in period" is right even while the list shows active staff.
+   */
   async employees(actor: AuthUser, q: EmployeeReportQuery) {
     if (q.from && q.to) this.checkRange(q.from, q.to);
     const base = await this.who(actor, q);
-    const rows = await this.prisma.employee.findMany({
-      where: { AND: [base, ...(q.status ? [{ status: q.status }] : [])] },
+    const all = await this.prisma.employee.findMany({
+      where: base,
       select: {
         ...PERSON,
         user: { select: { name: true, employeeId: true, role: true, isActive: true } },
@@ -169,11 +173,12 @@ export class ReportsService {
       orderBy: { user: { employeeId: 'asc' } },
       take: MAX_ROWS + 1,
     });
-    const truncated = rows.length > MAX_ROWS;
-    rows.splice(MAX_ROWS);
+    const truncated = all.length > MAX_ROWS;
+    all.splice(MAX_ROWS);
+    const rows = q.status ? all.filter((e) => e.status === q.status) : all;
     const inPeriod = (d: Date | null) => !!d && (!q.from || dateToYmd(d) >= q.from) && (!q.to || dateToYmd(d) <= q.to);
     const depts = new Map<string, { department: string; active: number; resigned: number; joined: number; left: number }>();
-    for (const e of rows) {
+    for (const e of all) {
       const name = e.department?.name ?? 'No department';
       const d = depts.get(name) ?? { department: name, active: 0, resigned: 0, joined: 0, left: 0 };
       if (e.status === 'ACTIVE') d.active++;

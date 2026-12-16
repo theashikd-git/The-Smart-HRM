@@ -1,6 +1,7 @@
+import { IsYmd } from '../common/ymd';
 import { Body, Controller, Get, Param, ParseIntPipe, Patch, Post, Put, Query, Req } from '@nestjs/common';
 import { Request } from 'express';
-import { IsISO8601, IsOptional } from 'class-validator';
+import { IsOptional } from 'class-validator';
 import { Permission } from '../common/permissions';
 import { AuthUser, CurrentUser } from '../common/current-user.decorator';
 import { LeaveService } from './leave.service';
@@ -9,7 +10,7 @@ import { BalanceQuery, CreateLeaveRequestDto, LeaveTypeDto, ListLeaveQuery, Note
 
 
 class DayQuery {
-  @IsOptional() @IsISO8601({ strict: true }) date?: string;
+  @IsOptional() @IsYmd({ strict: true }) date?: string;
 }
 
 @Controller('leave')

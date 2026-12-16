@@ -20,6 +20,8 @@ export default function AuditLogPage() {
   const [q, setQ] = useState('');
   const [page, setPage] = useState(1);
   const [open, setOpen] = useState<number | null>(null);
+  const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState('');
 
   const actions = useQuery({ queryKey: ['audit-actions'], queryFn: () => api<{ action: string; count: number }[]>('/audit/actions', { token }), enabled: allowed });
   const params = new URLSearchParams({ page: String(page), pageSize: '50' });
@@ -37,15 +39,25 @@ export default function AuditLogPage() {
   }
 
   async function csv() {
+    if (exporting) return;
+    setExporting(true);
+    setExportError('');
     // the whole filtered log, a page of 200 at a time (at most 10,000 entries)
     const all: AuditRow[] = [];
-    for (let p = 1; p <= 50; p++) {
-      const ps = new URLSearchParams(params);
-      ps.set('page', String(p));
-      ps.set('pageSize', '200');
-      const r = await api<AuditPage>(`/audit?${ps}`, { token });
-      all.push(...r.rows);
-      if (p >= r.pages) break;
+    try {
+      for (let p = 1; p <= 50; p++) {
+        const ps = new URLSearchParams(params);
+        ps.set('page', String(p));
+        ps.set('pageSize', '200');
+        const r = await api<AuditPage>(`/audit?${ps}`, { token });
+        all.push(...r.rows);
+        if (p >= r.pages) break;
+      }
+    } catch (e) {
+      setExportError(`Export failed: ${errText(e)}`);
+      return;
+    } finally {
+      setExporting(false);
     }
     const cols: Col<AuditRow>[] = [
       { label: 'When', get: (r) => when(r.createdAt) },
@@ -67,7 +79,7 @@ export default function AuditLogPage() {
           text="Every sign-in, change and approval recorded by the system, newest first."
           actions={
             <>
-              <button className={btnSecondary} onClick={csv} disabled={!data?.rows.length}>Export CSV</button>
+              <button className={btnSecondary} onClick={csv} disabled={!data?.rows.length || exporting}>{exporting ? 'Exporting…' : 'Export CSV'}</button>
               <button className={btnSecondary} onClick={() => window.print()} disabled={!data?.rows.length}>Print</button>
             </>
           }
@@ -86,6 +98,7 @@ export default function AuditLogPage() {
           <Field label="Search"><input className={inputCls} placeholder="User, action or record" value={q} onChange={(e) => filter(setQ)(e.target.value)} /></Field>
         </div>
         {log.isError && <NoticeBar notice={{ ok: false, text: errText(log.error) }} />}
+        {exportError && <div className="print:hidden"><NoticeBar notice={{ ok: false, text: exportError }} /></div>}
         <div className="hidden border-b-2 border-slate-800 pb-2 print:block">
           <div className="text-lg font-bold">Audit Log</div>
           <div className="text-sm">{from || to ? `${from || '…'} – ${to || '…'}` : 'All dates'}{action ? ` · ${action}` : ''} · page {data?.page} of {data?.pages}</div>

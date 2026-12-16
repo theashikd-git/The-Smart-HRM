@@ -181,6 +181,23 @@ export class LeaveService {
     }));
   }
 
+  /**
+   * Applies a change to a request only if nobody changed it since it was read, so a double click
+   * or two approvers at once never approve a tier twice or decide a request twice.
+   */
+  private async claim(
+    r: { id: number; updatedAt: Date },
+    data: Prisma.LeaveRequestUncheckedUpdateManyInput,
+    action: { userId: number; action: string; level?: number; note?: string | null },
+  ) {
+    return this.prisma.$transaction(async (tx) => {
+      const c = await tx.leaveRequest.updateMany({ where: { id: r.id, updatedAt: r.updatedAt }, data });
+      if (!c.count) throw new ConflictException('Someone else changed this request a moment ago. Reload and look again.');
+      await tx.leaveAction.create({ data: { requestId: r.id, ...action } });
+      return tx.leaveRequest.findUniqueOrThrow({ where: { id: r.id }, include: REQUEST_INCLUDE });
+    });
+  }
+
   private async get(id: number) {
     const r = await this.prisma.leaveRequest.findUnique({ where: { id }, include: REQUEST_INCLUDE });
     if (!r) throw new NotFoundException('Leave request not found');
@@ -291,14 +308,11 @@ export class LeaveService {
     if (!this.canDecide(actor, r)) throw new ForbiddenException('You are not the approver at this step');
     const last = Math.max(...this.chain(r).map((s) => s.level));
     const done = r.currentLevel >= last;
-    const after = await this.prisma.leaveRequest.update({
-      where: { id },
-      data: {
-        ...(done ? { status: LeaveStatus.APPROVED, decidedAt: new Date() } : { currentLevel: r.currentLevel + 1 }),
-        actions: { create: { userId: actor.id, action: 'APPROVED', level: r.currentLevel, note: note ?? null } },
-      },
-      include: REQUEST_INCLUDE,
-    });
+    const after = await this.claim(
+      r,
+      done ? { status: LeaveStatus.APPROVED, decidedAt: new Date() } : { currentLevel: r.currentLevel + 1 },
+      { userId: actor.id, action: 'APPROVED', level: r.currentLevel, note: note ?? null },
+    );
     if (done) this.changed(after);
     await this.audit.log({ userId: actor.id, action: done ? 'LEAVE_APPROVED' : 'LEAVE_TIER_APPROVED', entity: 'Leave', ip, details: { id, level: r.currentLevel, note: note ?? null } });
     return (await this.shape([after], actor))[0];
@@ -311,11 +325,7 @@ export class LeaveService {
     if (r.status !== LeaveStatus.PENDING) throw new BadRequestException(`This request is already ${r.status.toLowerCase()}`);
     if (r.employee.userId === actor.id) throw new ForbiddenException('You cannot decide on your own leave');
     if (!this.canDecide(actor, r)) throw new ForbiddenException('You are not the approver at this step');
-    const after = await this.prisma.leaveRequest.update({
-      where: { id },
-      data: { status: LeaveStatus.REJECTED, decidedAt: new Date(), actions: { create: { userId: actor.id, action: 'REJECTED', level: r.currentLevel, note } } },
-      include: REQUEST_INCLUDE,
-    });
+    const after = await this.claim(r, { status: LeaveStatus.REJECTED, decidedAt: new Date() }, { userId: actor.id, action: 'REJECTED', level: r.currentLevel, note });
     await this.audit.log({ userId: actor.id, action: 'LEAVE_REJECTED', entity: 'Leave', ip, details: { id, level: r.currentLevel, note } });
     return (await this.shape([after], actor))[0];
   }
@@ -325,20 +335,14 @@ export class LeaveService {
     const r = await this.get(id);
     if (r.employee.userId !== actor.id && r.filedById !== actor.id) throw new ForbiddenException('Only the employee can ask to cancel their leave');
     if (r.status === LeaveStatus.PENDING) {
-      const after = await this.prisma.leaveRequest.update({
-        where: { id }, data: { status: LeaveStatus.CANCELLED, actions: { create: { userId: actor.id, action: 'WITHDRAWN', note: reason ?? null } } }, include: REQUEST_INCLUDE,
-      });
+      const after = await this.claim(r, { status: LeaveStatus.CANCELLED }, { userId: actor.id, action: 'WITHDRAWN', note: reason ?? null });
       await this.audit.log({ userId: actor.id, action: 'LEAVE_WITHDRAWN', entity: 'Leave', ip, details: { id } });
       return (await this.shape([after], actor))[0];
     }
     if (r.status !== LeaveStatus.APPROVED) throw new BadRequestException(`This request is ${r.status.toLowerCase()}`);
     if (r.cancelRequested) throw new BadRequestException('Cancellation was already asked for');
     if (!reason) throw new BadRequestException('Give a reason for cancelling');
-    const after = await this.prisma.leaveRequest.update({
-      where: { id },
-      data: { cancelRequested: true, cancelReason: reason, currentLevel: 1, actions: { create: { userId: actor.id, action: 'CANCEL_REQUESTED', note: reason } } },
-      include: REQUEST_INCLUDE,
-    });
+    const after = await this.claim(r, { cancelRequested: true, cancelReason: reason, currentLevel: 1 }, { userId: actor.id, action: 'CANCEL_REQUESTED', note: reason });
     await this.audit.log({ userId: actor.id, action: 'LEAVE_CANCEL_REQUESTED', entity: 'Leave', ip, details: { id, reason } });
     return (await this.shape([after], actor))[0];
   }
@@ -347,15 +351,11 @@ export class LeaveService {
   private async decideCancel(actor: AuthUser, r: RequestRow, approve: boolean, note: string | null | undefined, ip?: string) {
     if (r.employee.userId === actor.id) throw new ForbiddenException('You cannot decide on your own leave');
     if (!this.canDecide(actor, { chain: r.chain, currentLevel: 1 })) throw new ForbiddenException('You are not an approver for this leave');
-    const after = await this.prisma.leaveRequest.update({
-      where: { id: r.id },
-      data: {
-        cancelRequested: false,
-        ...(approve ? { status: LeaveStatus.CANCELLED } : {}),
-        actions: { create: { userId: actor.id, action: approve ? 'CANCEL_APPROVED' : 'CANCEL_REJECTED', note: note ?? null } },
-      },
-      include: REQUEST_INCLUDE,
-    });
+    const after = await this.claim(
+      r,
+      { cancelRequested: false, ...(approve ? { status: LeaveStatus.CANCELLED } : {}) },
+      { userId: actor.id, action: approve ? 'CANCEL_APPROVED' : 'CANCEL_REJECTED', note: note ?? null },
+    );
     if (approve) this.changed(after);
     await this.audit.log({ userId: actor.id, action: approve ? 'LEAVE_CANCELLED' : 'LEAVE_CANCEL_REJECTED', entity: 'Leave', ip, details: { id: r.id, note: note ?? null } });
     return (await this.shape([after], actor))[0];
@@ -375,11 +375,7 @@ export class LeaveService {
     if (r.status === LeaveStatus.CANCELLED || r.status === LeaveStatus.REJECTED) throw new BadRequestException(`This request is already ${r.status.toLowerCase()}`);
     if (r.status === LeaveStatus.APPROVED && !reason) throw new BadRequestException('Give a reason for cancelling approved leave');
     const wasApproved = r.status === LeaveStatus.APPROVED;
-    const after = await this.prisma.leaveRequest.update({
-      where: { id },
-      data: { status: LeaveStatus.CANCELLED, cancelRequested: false, actions: { create: { userId: actor.id, action: 'CANCELLED', note: reason ?? null } } },
-      include: REQUEST_INCLUDE,
-    });
+    const after = await this.claim(r, { status: LeaveStatus.CANCELLED, cancelRequested: false }, { userId: actor.id, action: 'CANCELLED', note: reason ?? null });
     if (wasApproved) this.changed(after);
     await this.audit.log({ userId: actor.id, action: 'LEAVE_CANCELLED', entity: 'Leave', ip, details: { id, reason: reason ?? null, wasApproved } });
     return (await this.shape([after], actor))[0];

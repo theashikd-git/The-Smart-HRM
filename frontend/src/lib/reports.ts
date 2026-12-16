@@ -46,10 +46,24 @@ export const pretty = (s: string) => s.charAt(0) + s.slice(1).toLowerCase().repl
 /** Downloads rows as a CSV file Excel opens correctly (UTF-8 with BOM). */
 export function downloadCsv<T>(file: string, cols: Col<T>[], rows: T[], extra: (string | number)[][] = []) {
   const lines = [cols.map((c) => c.label), ...rows.map((r) => cols.map((c) => c.get(r))), ...extra];
-  const text = lines.map((l) => l.map((v) => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')).join('\r\n');
+  const text = lines.map((l) => l.map((v) => `"${csvSafe(v).replace(/"/g, '""')}"`).join(',')).join('\r\n');
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob(['﻿' + text], { type: 'text/csv' }));
   a.download = file;
+  document.body.appendChild(a);
   a.click();
-  URL.revokeObjectURL(a.href);
+  a.remove();
+  // revoking at once can cancel the download in some browsers
+  setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
+}
+
+/**
+ * Text that starts with = + - @ (or a tab/return) is run as a formula by Excel, so a name or
+ * reason typed as "=HYPERLINK(...)" could do harm when the file is opened. Such text gets a
+ * leading apostrophe; real numbers are left alone.
+ */
+function csvSafe(v: string | number | null | undefined) {
+  if (typeof v === 'number') return String(v);
+  const s = String(v ?? '');
+  return /^[=+\-@\t\r]/.test(s) && !/^-?\d+(\.\d+)?$/.test(s) ? `'${s}` : s;
 }

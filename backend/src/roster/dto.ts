@@ -1,3 +1,4 @@
+import { IsYmd } from '../common/ymd';
 import { Type } from 'class-transformer';
 import {
   ArrayMaxSize, ArrayMinSize, IsArray, IsBoolean, IsIn, IsInt, IsISO8601, IsOptional, IsString, MaxLength, Min, ValidateNested,
@@ -7,8 +8,8 @@ import { TrimOrNull } from '../common/transforms';
 const DATE_MSG = 'Dates must be YYYY-MM-DD';
 
 export class RosterQuery {
-  @IsISO8601({ strict: true }, { message: DATE_MSG }) from: string;
-  @IsISO8601({ strict: true }, { message: DATE_MSG }) to: string;
+  @IsYmd({ strict: true }, { message: DATE_MSG }) from: string;
+  @IsYmd({ strict: true }, { message: DATE_MSG }) to: string;
   @IsOptional() @Type(() => Number) @IsInt() @Min(1) departmentId?: number;
   @IsOptional() @Type(() => Number) @IsInt() @Min(1) employeeId?: number;
 }
@@ -18,7 +19,7 @@ export type RosterAction = (typeof ROSTER_ACTIONS)[number];
 
 export class RosterChangeDto {
   @IsInt() @Min(1) employeeId: number;
-  @IsISO8601({ strict: true }, { message: DATE_MSG }) date: string;
+  @IsYmd({ strict: true }, { message: DATE_MSG }) date: string;
   @IsIn(ROSTER_ACTIONS) action: RosterAction;
   /** Needed when action is SHIFT. */
   @IsOptional() @IsInt() @Min(1) shiftId?: number;

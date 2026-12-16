@@ -108,6 +108,16 @@ async function main() {
     check('employees report has no salary or private fields', emp.rows.every((r: any) => !('salary' in r) && !('nationalId' in r)));
     const joined = (await call('GET', `/reports/employees?q=${tag}&from=2024-01-01&to=2024-12-31`, hr)).json;
     check('employees report counts joiners in the period', joined.summary.reduce((n: number, s: any) => n + s.joined, 0) === 4);
+    // someone who left in the period is counted even while the list shows active staff only
+    const techBefore = await p.employee.findUniqueOrThrow({ where: { id: Tech.id }, select: { status: true, resignedDate: true } });
+    await p.employee.update({ where: { id: Tech.id }, data: { status: 'RESIGNED', resignedDate: new Date('2024-06-01T00:00:00Z') } });
+    try {
+      const left = (await call('GET', `/reports/employees?q=${tag}&from=2024-01-01&to=2024-12-31&status=ACTIVE`, hr)).json;
+      check('employees report counts leavers while listing active staff', left.rows.length === 3 && left.summary.reduce((n: number, s: any) => n + s.left, 0) === 1);
+    } finally {
+      await p.employee.update({ where: { id: Tech.id }, data: techBefore });
+    }
+    check('report dates must be YYYY-MM-DD', (await call('GET', `/reports/attendance?from=2024-01&to=2024-12-31`, hr)).status === 400);
 
     // --- Manager given reports.view sees only their department
     check('Admin gives Manager reports.view', (await call('PUT', '/permissions', admin, { changes: [{ role: 'MANAGER', permission: 'reports.view', allowed: true }] })).status < 300);

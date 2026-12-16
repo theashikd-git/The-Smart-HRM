@@ -1,6 +1,6 @@
+import { IsYmd } from '../common/ymd';
 import { Body, Controller, Get, Param, ParseIntPipe, Post, Query, Req } from '@nestjs/common';
 import { Request } from 'express';
-import { IsISO8601 } from 'class-validator';
 import { Permission } from '../common/permissions';
 import { AuthUser, CurrentUser } from '../common/current-user.decorator';
 import { AttendanceService } from './attendance.service';
@@ -8,7 +8,7 @@ import { CreateCorrectionDto, DecideCorrectionDto, ListAttendanceQuery, ListCorr
 
 
 class DateParam {
-  @IsISO8601({ strict: true }, { message: 'Dates must be YYYY-MM-DD' }) date: string;
+  @IsYmd({ strict: true }, { message: 'Dates must be YYYY-MM-DD' }) date: string;
 }
 
 /** Everyone can read attendance; what they see is limited to the people they may see (employees: themselves). */

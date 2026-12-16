@@ -144,7 +144,11 @@ async function main() {
     check('cannot approve your own leave, even as an approver', (await call('POST', `/leave/requests/${(await file(Sup.token, { leaveTypeId: unpaid.id, startDate: '2026-12-21', reason: 'x' })).json.id}/approve`, Sup.token, {})).status === 403);
     const e3 = (await call('GET', '/leave/requests?scope=team', hr)).json.find((r: any) => r.employeeId === Emp3.id);
     check('no department chain = HR/Admin decide', e3.chain[0].userId === null && e3.chain[0].name === 'HR / Admin');
-    check('HR can decide at any tier', (await call('POST', `/leave/requests/${e3.id}/approve`, hr, {})).json.status === 'APPROVED');
+    // a double click (two approvals at the same moment) is applied once
+    const twice = await Promise.all([1, 2, 3].map(() => call('POST', `/leave/requests/${e3.id}/approve`, hr, {})));
+    check('HR can decide at any tier', twice.some((x) => x.json.status === 'APPROVED'));
+    const approvedActions = await p.leaveAction.count({ where: { requestId: e3.id, action: 'APPROVED' } });
+    check('approving the same request at once is applied only once', approvedActions === 1 && twice.filter((x) => x.status === 201).length === 1);
     check('employee sees only their own requests', (await call('GET', '/leave/requests?scope=team', Emp.token)).json.every((r: any) => r.employeeId === Emp.id));
 
     // ---- cancellation

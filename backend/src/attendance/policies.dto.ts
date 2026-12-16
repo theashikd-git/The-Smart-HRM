@@ -1,5 +1,6 @@
+import { IsYmd } from '../common/ymd';
 import { PolicyKind, ResetMode, WindowUnit } from '@prisma/client';
-import { ArrayUnique, IsArray, IsBoolean, IsEnum, IsInt, IsISO8601, IsNotEmpty, IsOptional, IsString, Max, MaxLength, Min } from 'class-validator';
+import { ArrayUnique, IsArray, IsBoolean, IsEnum, IsInt, IsNotEmpty, IsOptional, IsString, Max, MaxLength, Min } from 'class-validator';
 import { CleanName } from '../common/transforms';
 
 const DATE_MSG = 'Dates must be YYYY-MM-DD';
@@ -21,14 +22,14 @@ class PolicyFields {
 export class CreatePolicyDto extends PolicyFields {
   @CleanName() @IsString() @IsNotEmpty() @MaxLength(100) name: string;
   @IsEnum(PolicyKind) kind: PolicyKind;
-  @IsISO8601({ strict: true }, { message: DATE_MSG }) effectiveFrom: string;
+  @IsYmd({ strict: true }, { message: DATE_MSG }) effectiveFrom: string;
   @IsOptional() @IsBoolean() isActive?: boolean;
 }
 
 export class UpdatePolicyDto extends PolicyFields {
   @IsOptional() @CleanName() @IsString() @IsNotEmpty() @MaxLength(100) name?: string;
   /** Only while the policy has not caused any absent day yet. */
-  @IsOptional() @IsISO8601({ strict: true }, { message: DATE_MSG }) effectiveFrom?: string;
+  @IsOptional() @IsYmd({ strict: true }, { message: DATE_MSG }) effectiveFrom?: string;
   /** Needed when the rules change after the policy already counted arrivals: the new version starts on this date. */
-  @IsOptional() @IsISO8601({ strict: true }, { message: DATE_MSG }) newVersionFrom?: string;
+  @IsOptional() @IsYmd({ strict: true }, { message: DATE_MSG }) newVersionFrom?: string;
 }

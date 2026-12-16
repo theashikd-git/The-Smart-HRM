@@ -1,6 +1,7 @@
+import { IsYmd } from '../common/ymd';
 import { Type } from 'class-transformer';
 import { AttendanceStatus, CorrectionStatus } from '@prisma/client';
-import { IsEnum, IsIn, IsInt, IsISO8601, IsNotEmpty, IsOptional, IsString, Matches, MaxLength, Min } from 'class-validator';
+import { IsEnum, IsIn, IsInt, IsNotEmpty, IsOptional, IsString, Matches, MaxLength, Min } from 'class-validator';
 import { Trim, TrimOrNull } from '../common/transforms';
 
 const DATE_MSG = 'Dates must be YYYY-MM-DD';
@@ -10,8 +11,8 @@ export const VIEWS = ['all', 'late', 'absent', 'overtime', 'missing', 'early'] a
 export type View = (typeof VIEWS)[number];
 
 export class ListAttendanceQuery {
-  @IsISO8601({ strict: true }, { message: DATE_MSG }) from: string;
-  @IsISO8601({ strict: true }, { message: DATE_MSG }) to: string;
+  @IsYmd({ strict: true }, { message: DATE_MSG }) from: string;
+  @IsYmd({ strict: true }, { message: DATE_MSG }) to: string;
   @IsOptional() @IsIn(VIEWS) view?: View;
   @IsOptional() @IsEnum(AttendanceStatus) status?: AttendanceStatus;
   @IsOptional() @Type(() => Number) @IsInt() @Min(1) departmentId?: number;
@@ -26,14 +27,14 @@ export class MonthlyQuery {
 }
 
 export class RecalculateDto {
-  @IsISO8601({ strict: true }, { message: DATE_MSG }) from: string;
-  @IsOptional() @IsISO8601({ strict: true }, { message: DATE_MSG }) to?: string;
+  @IsYmd({ strict: true }, { message: DATE_MSG }) from: string;
+  @IsOptional() @IsYmd({ strict: true }, { message: DATE_MSG }) to?: string;
   @IsOptional() @IsInt() @Min(1) employeeId?: number;
 }
 
 export class CreateCorrectionDto {
   @IsInt() @Min(1) employeeId: number;
-  @IsISO8601({ strict: true }, { message: DATE_MSG }) date: string;
+  @IsYmd({ strict: true }, { message: DATE_MSG }) date: string;
   @IsOptional() @TrimOrNull() @Matches(HHMM, { message: 'Check-in must be HH:mm' }) checkIn?: string | null;
   @IsOptional() @TrimOrNull() @Matches(HHMM, { message: 'Check-out must be HH:mm' }) checkOut?: string | null;
   @IsOptional() @IsEnum(AttendanceStatus) setStatus?: AttendanceStatus | null;

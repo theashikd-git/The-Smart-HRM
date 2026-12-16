@@ -192,6 +192,14 @@ Per module, tasks are grouped Database → Backend → Frontend → Roles. Tasks
 - [x] No database change (no migration)
 - [x] e2e checks (25), `npm run test:reports`
 
+## Bug fixes: approvals, dates and exports (2026-12-16, owner request "fix the bugs")
+- [x] Leave: approve, reject, withdraw, request cancel and cancel claim the request before changing it, so a double click or two approvers at once cannot approve the same tier twice (which skipped the next tier) or decide twice; the second click gets "Someone else changed this request a moment ago"
+- [x] Roster Approvals: a role given `roster.approve` other than HR/Admin sees and decides only requests inside its own scope (department; a Supervisor never a Manager) and never its own; the queue count follows the same rule; each decision only applies if the row is unchanged since it was read, so an approve and a reject at once never both apply
+- [x] Dates in every filter and form must be exactly YYYY-MM-DD (`IsYmd` in `backend/src/common/ymd.ts`); "2026-12" or "20261201" used to pass and broke date maths
+- [x] Employee Report: "Left in period" counted 0 while the list showed active staff (the default); the headcount now always counts active and resigned staff and the Status filter narrows only the list
+- [x] CSV exports (Reports, Audit Log): text starting with = + - @ is written with a leading apostrophe so Excel never runs it as a formula; the download link is no longer revoked before the browser starts it; Audit Log export shows an error instead of failing silently and cannot be started twice
+- [x] e2e checks added (leave 69, roster 45, reports 27); all suites pass on a throwaway database
+
 ## Later modules (build order, tasks TBD until each starts)
 - [x] 1. Org Structure (Departments, Designations, Shifts), 2026-11-28
 - [x] 2. Employees, 2026-11-28

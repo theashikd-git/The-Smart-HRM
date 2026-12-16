@@ -122,6 +122,17 @@ async function main() {
     await wait(300);
     check('a pending duty does not change attendance yet', (await att(Emp.id, fri)) === 'WEEKLY_OFF');
     check('Manager cannot open the approvals queue', (await call('GET', '/roster/approvals', Mgr.token)).status === 403);
+    // a Manager given roster.approve sees only their own scope and never decides their own request
+    await call('PUT', '/permissions', admin, { changes: [{ role: 'MANAGER', permission: 'roster.approve', allowed: true }] });
+    try {
+      const mq = (await call('GET', '/roster/approvals', Mgr.token)).json as any[];
+      check('Manager with roster.approve does not see their own request', Array.isArray(mq) && !mq.some((x) => x.id === r1!.id));
+      const md = await call('POST', '/roster/approvals/decide', Mgr.token, { items: [{ id: r1!.id }], approve: true });
+      check('Manager with roster.approve cannot approve their own request', md.json.notAllowed === 1 && md.json.done === 0 && (await row(Emp.id, fri))?.state === 'PENDING');
+    } finally {
+      await call('PUT', '/permissions', admin, { changes: [{ role: 'MANAGER', permission: 'roster.approve', allowed: false }] });
+    }
+    check('roster dates must be YYYY-MM-DD', (await call('GET', `/roster?from=${from.replace(/-/g, '')}&to=${to}`, hr)).status === 400);
     let q = (await call('GET', `/roster/approvals?departmentId=${deptId}`, hr)).json as any[];
     const q1 = q.find((x) => x.id === r1!.id);
     check('HR queue shows the request: new duty, who asked, reason', !!q1 && q1.kind === 'NEW' && q1.requestedBy === `${tag} Manager` && q1.shift.id === A && q1.employee.name === `${tag} Nurse`);

@@ -1,7 +1,8 @@
+import { IsYmd } from '../common/ymd';
 import { Type } from 'class-transformer';
 import { ApproverType, DayPart, LeaveCategory, LeaveKind, LeaveStatus } from '@prisma/client';
 import {
-  ArrayMaxSize, IsArray, IsBoolean, IsEnum, IsIn, IsInt, IsISO8601, IsNotEmpty, IsNumber, IsOptional, IsString, Max, MaxLength, Min, ValidateNested,
+  ArrayMaxSize, IsArray, IsBoolean, IsEnum, IsIn, IsInt, IsNotEmpty, IsNumber, IsOptional, IsString, Max, MaxLength, Min, ValidateNested,
 } from 'class-validator';
 import { CleanName, Trim, TrimOrNull } from '../common/transforms';
 
@@ -11,19 +12,19 @@ export class CreateLeaveRequestDto {
   /** Leave on behalf of someone else (HR/Admin; Manager/Supervisor for their own department). Leave out for yourself. */
   @IsOptional() @IsInt() @Min(1) employeeId?: number;
   @IsInt() @Min(1) leaveTypeId: number;
-  @IsISO8601({ strict: true }, { message: DATE_MSG }) startDate: string;
-  @IsOptional() @IsISO8601({ strict: true }, { message: DATE_MSG }) endDate?: string;
+  @IsYmd({ strict: true }, { message: DATE_MSG }) startDate: string;
+  @IsOptional() @IsYmd({ strict: true }, { message: DATE_MSG }) endDate?: string;
   @IsOptional() @IsEnum(DayPart) dayPart?: DayPart;
   @Trim() @IsString() @IsNotEmpty({ message: 'Give a reason' }) @MaxLength(500) reason: string;
-  @IsOptional() @IsISO8601({ strict: true }, { message: DATE_MSG }) overtimeDate?: string;
+  @IsOptional() @IsYmd({ strict: true }, { message: DATE_MSG }) overtimeDate?: string;
 }
 
 export const SCOPES = ['mine', 'team', 'approvals'] as const;
 export class ListLeaveQuery {
   @IsOptional() @IsIn(SCOPES) scope?: (typeof SCOPES)[number];
   @IsOptional() @IsEnum(LeaveStatus) status?: LeaveStatus;
-  @IsOptional() @IsISO8601({ strict: true }, { message: DATE_MSG }) from?: string;
-  @IsOptional() @IsISO8601({ strict: true }, { message: DATE_MSG }) to?: string;
+  @IsOptional() @IsYmd({ strict: true }, { message: DATE_MSG }) from?: string;
+  @IsOptional() @IsYmd({ strict: true }, { message: DATE_MSG }) to?: string;
   @IsOptional() @Type(() => Number) @IsInt() @Min(1) departmentId?: number;
   @IsOptional() @Type(() => Number) @IsInt() @Min(1) employeeId?: number;
 }

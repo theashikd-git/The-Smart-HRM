@@ -16,7 +16,9 @@ Next.js 14 + TypeScript + Tailwind + React Query + Zustand (frontend; charts in 
 - Nobody changes their own role, resets their own password or resigns themselves. HR/Admin roles change only on Users & Roles.
 - Demo users exist only with `SEED_DEMO=1` (development and e2e tests); they are turned off on the live server (`npm run demo:remove`). The first real Administrator comes from `npm run admin:access`. Users are turned off, never deleted.
 - A Supervisor must not view or act on a Manager's data. Leave on behalf only within the actor's own department. Every action on an employee (edit, resign, reset, approve) checks the actor's data scope, not only the list.
-- Approvals must be safe to repeat: claim the record before applying it, and nobody decides on their own request.
+- Approvals must be safe to repeat: claim the record before applying it, and nobody decides on their own request. This covers leave (`claim()` in `leave.service.ts`, conditional on `updatedAt`), attendance corrections and roster approvals; a non-HR role given an approve permission decides only inside its own scope.
+- Date fields in DTOs use `@IsYmd()` (`backend/src/common/ymd.ts`), not `@IsISO8601` alone.
+- CSV downloads go through `downloadCsv` in `frontend/src/lib/reports.ts`, which guards against spreadsheet formula injection.
 - All device calls go through `ZktecoClient`; the real ZKTeco TCP driver is the default (`DEVICE_MODE=real`); the mock driver is an explicit opt-in (`DEVICE_MODE=mock`) for demos and tests. Queue device commands.
 - Device or sync failure must never break the rest of the system.
 - Log security-relevant and data-changing actions to the audit log. The Audit Log screen (`/audit`, permission `audit.view`) reads it; new actions appear in its filter automatically.

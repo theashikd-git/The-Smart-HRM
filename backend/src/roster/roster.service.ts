@@ -295,9 +295,19 @@ export class RosterService {
 
   // ---------------------------------------------------------------- approvals
 
-  async approvals(q: ApprovalsQuery) {
+  /**
+   * Pending requests the actor may decide. HR/Admin see all of them; another role given roster.approve
+   * only sees its own scope (department; a Supervisor never a Manager) and never its own requests.
+   */
+  private async decidable(actor: AuthUser): Promise<Prisma.RosterEntryWhereInput> {
+    const pending: Prisma.RosterEntryWhereInput = { state: { in: [RosterState.PENDING, RosterState.REMOVAL_PENDING] } };
+    if (STAFF.includes(actor.role)) return pending;
+    return { AND: [pending, { employee: await this.employees.scope(actor) }, { OR: [{ requestedById: null }, { requestedById: { not: actor.id } }] }] };
+  }
+
+  async approvals(actor: AuthUser, q: ApprovalsQuery) {
     const rows = await this.prisma.rosterEntry.findMany({
-      where: { state: { in: [RosterState.PENDING, RosterState.REMOVAL_PENDING] }, ...(q.departmentId ? { employee: { departmentId: q.departmentId } } : {}) },
+      where: { AND: [await this.decidable(actor), ...(q.departmentId ? [{ employee: { departmentId: q.departmentId } }] : [])] },
       include: REQUEST_INCLUDE,
       orderBy: [{ requestedAt: 'asc' }, { id: 'asc' }],
       take: 1000,
@@ -326,51 +336,66 @@ export class RosterService {
     const today = await this.today();
     const ids = [...new Set(dto.items.map((i) => i.id))];
     const rows = new Map((await this.prisma.rosterEntry.findMany({ where: { id: { in: ids } } })).map((r) => [r.id, r]));
-    const result = { done: 0, alreadySettled: 0, changed: 0 };
+    // rows outside the actor's scope, or the actor's own requests, are refused
+    const allowed = new Set(
+      (await this.prisma.rosterEntry.findMany({ where: { AND: [{ id: { in: ids } }, await this.decidable(actor)] }, select: { id: true } })).map((r) => r.id),
+    );
+    const result = { done: 0, alreadySettled: 0, changed: 0, notAllowed: 0 };
     const touched: { employeeId: number; date: string }[] = [];
-    const ops: Prisma.PrismaPromise<unknown>[] = [];
+    const pending: { employeeId: number; date: string }[] = [];
+    const ops: Prisma.PrismaPromise<Prisma.BatchPayload>[] = [];
     for (const item of dto.items) {
       const r = rows.get(item.id);
       if (!r || r.state === 'ACTIVE') { result.alreadySettled++; continue; }
       if (item.at && new Date(item.at).getTime() !== r.updatedAt.getTime()) { result.changed++; continue; }
       rows.delete(item.id); // a repeated id is handled once
+      if (!allowed.has(r.id)) { result.notAllowed++; continue; }
+      // each write only applies if the row is still exactly what was read, so two approvers
+      // (or an approve and a reject at once) never both apply
+      const same = { id: r.id, state: r.state, updatedAt: r.updatedAt };
       const base = { reason: r.reason, requestedById: r.requestedById, updatedById: actor.id };
+      let op: Prisma.PrismaPromise<Prisma.BatchPayload>;
       if (r.state === 'PENDING') {
         if (dto.approve) {
-          ops.push(this.prisma.rosterEntry.update({ where: { id: r.id }, data: { ...base, state: RosterState.ACTIVE, prevExists: false, prevShiftId: null, prevIsOff: false } }));
+          op = this.prisma.rosterEntry.updateMany({ where: same, data: { ...base, state: RosterState.ACTIVE, prevExists: false, prevShiftId: null, prevIsOff: false } });
         } else if (r.prevExists) {
-          ops.push(this.prisma.rosterEntry.update({
-            where: { id: r.id },
+          op = this.prisma.rosterEntry.updateMany({
+            where: same,
             data: { ...base, state: RosterState.ACTIVE, shiftId: r.prevShiftId, isOff: r.prevIsOff, prevExists: false, prevShiftId: null, prevIsOff: false },
-          }));
+          });
         } else {
-          ops.push(this.prisma.rosterEntry.delete({ where: { id: r.id } }));
+          op = this.prisma.rosterEntry.deleteMany({ where: same });
         }
       } else if (dto.approve) {
-        ops.push(this.prisma.rosterEntry.delete({ where: { id: r.id } }));
+        op = this.prisma.rosterEntry.deleteMany({ where: same });
       } else {
-        ops.push(this.prisma.rosterEntry.update({ where: { id: r.id }, data: { ...base, state: RosterState.ACTIVE } }));
+        op = this.prisma.rosterEntry.updateMany({ where: same, data: { ...base, state: RosterState.ACTIVE } });
       }
-      result.done++;
-      touched.push({ employeeId: r.employeeId, date: dateToYmd(r.date) });
+      ops.push(op);
+      pending.push({ employeeId: r.employeeId, date: dateToYmd(r.date) });
     }
     if (ops.length) {
-      await this.prisma.$transaction(ops);
+      const counts = (await this.prisma.$transaction(ops)) as Prisma.BatchPayload[];
+      counts.forEach((c, i) => {
+        if (c.count) { result.done++; touched.push(pending[i]); } else result.alreadySettled++;
+      });
+    }
+    if (touched.length) {
       await this.audit.log({
         userId: actor.id, action: dto.approve ? 'ROSTER_APPROVED' : 'ROSTER_REJECTED', entity: 'RosterEntry', ip: actor.ip,
         details: { count: result.done, note: dto.note ?? null, days: touched.slice(0, 100) } as Prisma.InputJsonValue,
       });
     }
     // approved changes take effect; rejected ones leave what was in effect, so only approvals change attendance
-    if (dto.approve) this.changed(touched, today);
+    if (dto.approve && touched.length) this.changed(touched, today);
     const verb = dto.approve ? 'approved' : 'rejected';
-    const extra = [result.alreadySettled && `${result.alreadySettled} already settled`, result.changed && `${result.changed} changed since you loaded them (reload and look again)`].filter(Boolean);
+    const extra = [result.alreadySettled && `${result.alreadySettled} already settled`, result.changed && `${result.changed} changed since you loaded them (reload and look again)`, result.notAllowed && `${result.notAllowed} not yours to decide (your own requests, or outside your department)`].filter(Boolean);
     return { ...result, message: `${result.done} ${verb}${extra.length ? `; ${extra.join(', ')}` : ''}.` };
   }
 
   /** Pending count for the nav badge and the roster stat card. */
-  async pendingCount() {
-    return { pending: await this.prisma.rosterEntry.count({ where: { state: { in: [RosterState.PENDING, RosterState.REMOVAL_PENDING] } } }) };
+  async pendingCount(actor: AuthUser) {
+    return { pending: await this.prisma.rosterEntry.count({ where: await this.decidable(actor) }) };
   }
 }
 

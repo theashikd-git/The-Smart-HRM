@@ -23,14 +23,14 @@ export class RosterController {
 
   @Permission('roster.approve')
   @Get('approvals')
-  approvals(@Query() q: ApprovalsQuery) {
-    return this.roster.approvals(q);
+  approvals(@CurrentUser() u: AuthUser, @Query() q: ApprovalsQuery) {
+    return this.roster.approvals(u, q);
   }
 
   @Permission('roster.approve')
   @Get('approvals/count')
-  count() {
-    return this.roster.pendingCount();
+  count(@CurrentUser() u: AuthUser) {
+    return this.roster.pendingCount(u);
   }
 
   @Permission('roster.approve')
